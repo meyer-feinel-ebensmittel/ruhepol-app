@@ -625,6 +625,111 @@ ul.zeilen { list-style: none; margin: 0; padding: 0; }
   .phase-wort { margin-top: 6px; }
 }
 
+/* ================= Bauschritt 4: die vertraute Stimme ================= */
+
+/* Akuthilfe: Zitatfläche (design.md: 16px, Label „Deine vertraute Stimme spricht“).
+   Das Label steht nur beim Ankommen und nur, wenn in diesem Ablauf eine Aufnahme spricht. */
+.akut-zitat { display: flex; flex-direction: column; align-items: center; }
+.stimme-label { display: none; margin: 0 0 6px; }
+[data-mit-stimme="ja"][data-phase="ankommen"] .stimme-label { display: block; visibility: hidden; }
+/* sichtbar nur, solange die Stimme wirklich spricht (Platz bleibt – nichts springt) */
+[data-stimme="spricht"] [data-mit-stimme="ja"][data-phase="ankommen"] .stimme-label { visibility: visible; }
+
+/* Start: „Mein Koffer“ ist jetzt eine echte Zeile mit Pfeil */
+.zeilen > li > .zeile { min-height: 64px; }
+
+/* Mein Koffer – Abschnitt Stimme */
+.stimme { display: flex; flex-direction: column; gap: 14px; }
+.stimme > .label { margin-bottom: -4px; }
+
+.stimm-zeile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  padding: 10px 4px;
+  border-top: 1px solid var(--linie);
+  border-bottom: 1px solid var(--linie);
+}
+.stimm-zeile-innen { border: 0; padding: 0 0 8px; }
+
+/* Abspiel-Kreis (design.md: 44 px in Akzent) – hier 52 px, leichter zu treffen */
+.abspiel-kreis {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px; height: 52px;
+  border-radius: 50%;
+  border: 0;
+  padding: 0;
+  background: var(--akzent);
+  color: var(--auf-akzent);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform .15s ease-out;
+}
+.abspiel-kreis:active { transform: scale(.95); }
+.abspiel-kreis:focus-visible { border-radius: 50%; }
+.abspiel-kreis svg {
+  grid-area: 1 / 1;
+  width: 22px; height: 22px;
+  stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+.symbol-spielen { fill: currentColor; margin-left: 3px; }
+.symbol-halt { fill: none; stroke-width: 2.6 !important; }
+.abspiel-kreis[data-spielt="ja"] .symbol-spielen,
+.abspiel-kreis[data-spielt="nein"] .symbol-halt { display: none; }
+
+.loeschen-knopf { flex: none; border: 0; background: none; padding: 0; cursor: pointer; }
+.loeschen-knopf:active { background: var(--flaeche); }
+
+.stimme .flaeche { display: flex; flex-direction: column; gap: 6px; }
+.stimme .flaeche .zeile-neben { font-size: 13.5px; line-height: 1.5; }
+
+.knopf-reihe {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;                    /* Abstand für zitternde Finger */
+  margin-top: 10px;
+}
+
+.neue-aufnahme { gap: 10px; align-self: center; }
+.neue-aufnahme svg {
+  width: 20px; height: 20px; flex: none;
+  fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+}
+.neue-aufnahme.pill-rand { color: var(--akzent-schrift); }
+
+/* Aufnahme läuft: ein ruhiger Punkt, der langsam pulsiert (kein Blinken) */
+.aufnahme-kopf { display: flex; align-items: center; gap: 10px; margin: 0; }
+.aufnahme-punkt {
+  width: 12px; height: 12px;
+  border-radius: 50%;
+  background: var(--hilfe-text);
+  animation: aufnahme-puls 2.4s ease-in-out infinite;
+}
+@keyframes aufnahme-puls {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: .45; }
+}
+.aufnahme-zeit {
+  margin: 4px 0 2px;
+  font-size: 30px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .01em;
+}
+.aufnahme-laeuft .pill { margin-top: 12px; }
+
+.koffer-meldung {
+  margin: 0;
+  min-height: 1.5em;
+  font-size: 14px;
+  color: var(--gedaempft);
+  text-align: center;
+}
+.koffer-meldung:empty { min-height: 0; }
+
 /* ---------- Weniger Bewegung, wenn im iPhone eingestellt ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

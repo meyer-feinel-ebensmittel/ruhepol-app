@@ -2,8 +2,8 @@
 <!--
   Ruhepol – Grundgerüst (Bauschritt 2 des Arbeitsplans)
 
-  Eine einzige Seite mit drei Ansichten: Start, Einstellungen, Hilfe.
-  Welche Ansicht sichtbar ist, steht hinten in der Adresse (#start, #einstellungen, #hilfe).
+  Eine einzige Seite mit fünf Ansichten: Start, Akuthilfe, Mein Koffer, Einstellungen, Hilfe.
+  Welche Ansicht sichtbar ist, steht hinten in der Adresse (#start, #akut, #koffer, #einstellungen, #hilfe).
   So funktioniert auch die Zurück-Geste des iPhones.
 
   Feste Regeln, die hier sichtbar werden:
@@ -66,11 +66,14 @@
           <span class="zeile-neben">Übungen für ruhige Zeiten · folgt in Bauschritt 8</span>
         </span>
       </li>
-      <li class="zeile zeile-folgt">
-        <span class="zeile-text">
-          <span class="zeile-titel">Mein Koffer</span>
-          <span class="zeile-neben">Stimme, Atmung, Klang · folgt in Bauschritt 6</span>
-        </span>
+      <li>
+        <a class="zeile" href="#koffer">
+          <span class="zeile-text">
+            <span class="zeile-titel">Mein Koffer</span>
+            <span class="zeile-neben">Deine Stimme · Atmung und Klang folgen</span>
+          </span>
+          <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        </a>
       </li>
       <li class="zeile zeile-folgt">
         <span class="zeile-text">
@@ -97,8 +100,12 @@
 
     <!-- Ablauf (Phasen 1–4) -->
     <div class="akut-ablauf" id="akut-ablauf">
-      <!-- Ab Bauschritt 4 spricht hier die vertraute Stimme. Bis dahin feste Sätze zum Mitlesen. -->
-      <p class="akut-satz" id="akut-satz"></p>
+      <!-- Feste Sätze zum Mitlesen. Liegt im Koffer eine Aufnahme, spricht sie beim Ankommen
+           (Bauschritt 4) – dann steht darüber „Deine vertraute Stimme spricht“. -->
+      <div class="akut-zitat">
+        <p class="label stimme-label" id="stimme-label">Deine vertraute Stimme spricht</p>
+        <p class="akut-satz" id="akut-satz"></p>
+      </div>
 
       <div class="atem-gruppe">
         <div class="atem">
@@ -120,6 +127,112 @@
         <button class="pill pill-rand" id="abschluss-nochmal" type="button">Noch eine Runde atmen</button>
         <a class="pill pill-hilfe" href="#hilfe">Ich brauche Hilfe</a>
       </div>
+    </section>
+  </main>
+
+  <!-- ============ Ansicht: Mein Koffer (Bauschritt 4: Stimme) ============ -->
+  <main class="ansicht" id="koffer" data-ansicht="koffer" aria-labelledby="koffer-titel" hidden>
+    <a class="zurueck" href="#start">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      Zurück
+    </a>
+    <h1 id="koffer-titel" class="titel" tabindex="-1">Mein Koffer</h1>
+    <p class="gedaempft">Was dich begleitet, wenn du „Ich brauche jetzt Ruhe“ tippst.</p>
+
+    <section class="abschnitt stimme" id="stimme-abschnitt" data-zustand="leer" aria-labelledby="stimme-label-koffer">
+      <h2 id="stimme-label-koffer" class="label">Stimme</h2>
+
+      <!-- leer -->
+      <div class="flaeche" id="stimme-leer">
+        <p class="zeile-titel">Noch keine Aufnahme</p>
+        <p class="zeile-neben">Sprich ein paar ruhige Sätze ein – mit deiner Stimme oder der eines Menschen, dem du vertraust. Sie sprechen dann beim Ankommen. Bis dahin stehen dort feste Sätze zum Mitlesen.</p>
+      </div>
+
+      <!-- gespeichert -->
+      <div class="stimm-zeile" id="stimme-gespeichert" hidden>
+        <button class="abspiel-kreis" id="stimme-anhoeren" type="button" data-titel="Aufnahme anhören" aria-label="Aufnahme anhören" data-spielt="nein">
+          <svg class="symbol-spielen" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+          <svg class="symbol-halt" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6v12M15.5 6v12"/></svg>
+        </button>
+        <span class="zeile-text">
+          <span class="zeile-titel">Deine Aufnahme</span>
+          <span class="zeile-neben" id="stimme-info"></span>
+        </span>
+        <button class="symbol-knopf loeschen-knopf" id="stimme-loeschen" type="button" aria-label="Aufnahme löschen">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10.5 10.5v5.5M13.5 10.5v5.5"/></svg>
+        </button>
+      </div>
+
+      <!-- Rückfrage vor dem Löschen -->
+      <div class="flaeche rueckfrage" id="stimme-rueckfrage" hidden>
+        <p class="zeile-titel" id="rueckfrage-text" tabindex="-1">Aufnahme löschen?</p>
+        <p class="zeile-neben">Sie ist dann nicht mehr auf diesem Gerät. Das lässt sich nicht rückgängig machen.</p>
+        <div class="knopf-reihe">
+          <button class="pill pill-akzent" id="loeschen-nein" type="button">Behalten</button>
+          <button class="pill pill-rand" id="loeschen-ja" type="button">Löschen</button>
+        </div>
+      </div>
+
+      <!-- Aufnahme läuft -->
+      <div class="flaeche aufnahme-laeuft" id="stimme-aufnahme" hidden>
+        <p class="aufnahme-kopf">
+          <span class="aufnahme-punkt" aria-hidden="true"></span>
+          <span class="zeile-titel">Aufnahme läuft</span>
+        </p>
+        <p class="aufnahme-zeit" id="aufnahme-zeit" aria-live="off">0:00 von 1:00</p>
+        <p class="zeile-neben">Sprich langsam und in Ruhe. Nach einer Minute endet die Aufnahme von selbst.</p>
+        <button class="pill pill-akzent" id="aufnahme-beenden" type="button">Aufnahme beenden</button>
+      </div>
+
+      <!-- Entwurf: anhören, dann behalten oder verwerfen -->
+      <div class="flaeche" id="stimme-entwurf" hidden>
+        <div class="stimm-zeile stimm-zeile-innen">
+          <button class="abspiel-kreis" id="entwurf-anhoeren" type="button" data-titel="Neue Aufnahme anhören" aria-label="Neue Aufnahme anhören" data-spielt="nein">
+            <svg class="symbol-spielen" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+            <svg class="symbol-halt" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6v12M15.5 6v12"/></svg>
+          </button>
+          <span class="zeile-text">
+            <span class="zeile-titel">Neue Aufnahme</span>
+            <span class="zeile-neben" id="entwurf-info"></span>
+          </span>
+        </div>
+        <p class="zeile-neben" id="entwurf-hinweis"></p>
+        <div class="knopf-reihe">
+          <button class="pill pill-akzent" id="entwurf-behalten" type="button">Behalten</button>
+          <button class="pill pill-rand" id="entwurf-verwerfen" type="button">Verwerfen</button>
+        </div>
+      </div>
+
+      <button class="pill pill-akzent neue-aufnahme" id="neue-aufnahme" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M6 11.5a6 6 0 0 0 12 0M12 17.5V20.5"/></svg>
+        <span id="neue-aufnahme-text">Neue Aufnahme einsprechen</span>
+      </button>
+      <p class="koffer-meldung" id="stimme-meldung" aria-live="polite"></p>
+      <p class="nur-vorlesen" id="stimme-ansage" aria-live="polite"></p>
+    </section>
+
+    <section class="abschnitt" aria-labelledby="folgt-label">
+      <h2 id="folgt-label" class="label">Kommt noch</h2>
+      <ul class="zeilen">
+        <li class="zeile zeile-folgt">
+          <span class="zeile-text">
+            <span class="zeile-titel">Klang</span>
+            <span class="zeile-neben">Regen, Meer, Wald · folgt in Bauschritt 5</span>
+          </span>
+        </li>
+        <li class="zeile zeile-folgt">
+          <span class="zeile-text">
+            <span class="zeile-titel">Atmung</span>
+            <span class="zeile-neben">Drei Rhythmen zur Wahl · folgt in Bauschritt 6</span>
+          </span>
+        </li>
+        <li class="zeile zeile-folgt">
+          <span class="zeile-text">
+            <span class="zeile-titel">Ablauf &amp; Dauer</span>
+            <span class="zeile-neben">Bausteine ordnen und kürzen · folgt in Bauschritt 6</span>
+          </span>
+        </li>
+      </ul>
     </section>
   </main>
 

@@ -68,9 +68,13 @@ function erzeugeWav() {
   return new Blob([puffer], { type: "audio/wav" });
 }
 
-function setzeSitzung() {
+/**
+ * Audio-Sitzung setzen: "playback" zum Abspielen (Lautsprecher, auch bei Stummschalter),
+ * "play-and-record" nur während einer Aufnahme (Bauschritt 4, js/koffer.js).
+ */
+export function setzeSitzung(typ = "playback") {
   try {
-    if ("audioSession" in navigator) navigator.audioSession.type = "playback";
+    if ("audioSession" in navigator) navigator.audioSession.type = typ;
   } catch {
     // ältere Geräte: ohne Audio-Sitzung weiter
   }

@@ -1,8 +1,9 @@
 /*
-  Ruhepol – Steuerung der App (Bauschritte 2 und 3)
+  Ruhepol – Steuerung der App (Bauschritte 2 bis 4)
 
   Was diese Datei tut:
-    1. Ansichten:   zeigt Start, Akuthilfe, Einstellungen oder Hilfe – je nach #… in der Adresse.
+    1. Ansichten:   zeigt Start, Akuthilfe, Mein Koffer, Einstellungen oder Hilfe – je nach #… in der Adresse.
+                    Mein Koffer (js/koffer.js): Stimme aufnehmen, anhören, löschen.
                     Der große Knopf startet die Akuthilfe sofort (Ablauf: js/akut.js).
                     Wer die Akuthilfe verlässt (Hilfe, Zurück-Geste), beendet sie sanft.
     2. Farbwelt:    Nachtblau (Standard), Sand, Waldgrün; die Wahl bleibt im Gerät gespeichert.
@@ -25,11 +26,12 @@
   Feste Regeln: keine Verbindung nach außen, Text nur über textContent (nie innerHTML).
 */
 import * as akut from "./akut.js";
+import * as koffer from "./koffer.js";
 
 // Muss zu VERSION in sw.js passen. Hochzählen, wenn sich eine Datei ändert.
-const BUILD = "s3-v2";
+const BUILD = "s4-v2";
 
-const ANSICHTEN = ["start", "akut", "einstellungen", "hilfe"];
+const ANSICHTEN = ["start", "akut", "koffer", "einstellungen", "hilfe"];
 const FARBWELTEN = {
   nachtblau: { name: "Ruhiges Nachtblau", statusleiste: "#0D1522" },
   sand: { name: "Warme Sandtöne", statusleiste: "#F7F0E4" },
@@ -55,6 +57,7 @@ function zeigeAnsicht({ fokus }) {
     name = "start";
   }
   if (name !== "akut") akut.verlasse();
+  if (name !== "koffer") koffer.verlasse(); // laufende Aufnahme beenden, Anhören stoppen
 
   for (const el of document.querySelectorAll("[data-ansicht]")) {
     el.hidden = el.dataset.ansicht !== name;
@@ -65,6 +68,7 @@ function zeigeAnsicht({ fokus }) {
   // Für Vorlesen (VoiceOver): nach einem Wechsel die Überschrift ansagen.
   if (fokus) $(`#${name} h1`)?.focus({ preventScroll: true });
 
+  if (name === "koffer") koffer.zeigeSeite();
   if (name === "einstellungen") {
     zeigeFarbwahl();
     pruefeSpeicher();
@@ -248,7 +252,8 @@ async function zeigeOfflineStatus() {
 let bedient = false;
 
 function merkeBedienung() {
-  const arten = ["pointerdown", "keydown"];
+  // "click" dazu: VoiceOver und Schaltersteuerung lösen oft nur ein click aus (Befund Codex Runde 4, Nr. 6).
+  const arten = ["pointerdown", "keydown", "click"];
   const einmal = () => {
     bedient = true;
     for (const art of arten) document.removeEventListener(art, einmal, true);
@@ -318,9 +323,12 @@ function beobachteHilfeKnopf() {
 /* ---------------- Start ---------------- */
 
 function start() {
-  $("#version-zeile").textContent = `Ruhepol · Bauschritt 3 · ${BUILD}`;
+  $("#version-zeile").textContent = `Ruhepol · Bauschritt 4 · ${BUILD}`;
 
   akut.richteEin();
+  koffer.richteEin();
+  // Nach dem Speichern einer Aufnahme erneut um dauerhaften Speicher bitten.
+  document.addEventListener("ruhepol-gespeichert", () => pruefeSpeicher());
   $("#ruhe-knopf").addEventListener("click", ruheKnopfGetippt);
 
   for (const feld of document.querySelectorAll('input[name="farbwelt"]')) {

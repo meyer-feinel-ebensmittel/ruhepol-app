@@ -1,5 +1,5 @@
 /*
-  Ruhepol – Akuthilfe-Ablauf (Bauschritt 3)
+  Ruhepol – Akuthilfe-Ablauf (Bauschritte 3 und 4)
 
   Ein Tippen auf „Ich brauche jetzt Ruhe“ startet sofort, ohne jede Auswahl:
     1. Ankommen   20 s
@@ -17,10 +17,21 @@
     - Keine frei formulierende KI: Alle Sätze stehen fest in dieser Datei.
     - Kein Heilungs- oder Behandlungsversprechen in den Sätzen.
     - Kein langes Luftanhalten (Standard-Rhythmus ohne Halten).
-  Später (Bauschritte 4–6): Stimme, Klänge, Dauer und Rhythmus aus dem Koffer.
+  Die vertraute Stimme (Bauschritt 4):
+    Liegt im Koffer eine Aufnahme, spricht sie beim Ankommen. Sie startet im selben Tipp wie
+    der Ablauf (sonst blockiert iOS den Ton) und pausiert im Hintergrund mit.
+    Das Ankommen richtet sich nach der tatsächlichen Wiedergabe (Befund Codex Runde 4, Nr. 1+2):
+      - geplant: Länge der Aufnahme plus 3 Sekunden Ruhe, mindestens 20 s,
+      - spricht sie noch (später Start, Ruckeln), verlängert sich das Ankommen mit,
+      - nach dem Ende der Aufnahme folgen 3 Sekunden Ruhe, dann das Atmen,
+      - kann sie nicht abspielen, geht es mit den festen Sätzen weiter (Label weg, 20 s).
+    Hält das System die Stimme an, läuft das Ankommen weiter – es bleibt nie hängen.
+    „Noch eine Runde atmen“ beginnt ohne Stimme.
+  Später (Bauschritte 5–6): Klänge, Dauer und Rhythmus aus dem Koffer.
 */
 
 import * as ton from "./ton.js";
+import * as stimme from "./stimme.js";
 
 const PHASEN = [
   {
@@ -49,6 +60,7 @@ const PHASEN = [
   },
 ];
 const ABSCHLUSS = { wort: "Abschluss" };
+const RUHE_NACH_STIMME = 3; // Sekunden Stille nach der Aufnahme, bevor das Atmen beginnt
 const SCHRITTE = PHASEN.length + 1; // fünf Punkte
 
 const ERDEN = [
@@ -71,6 +83,7 @@ const zustand = {
   pausiert: false,
   atemAnker: 0,       // Zeitpunkt (ms) eines Atemzug-Anfangs, falls der Ton nicht läuft
   versatz: 0,         // Sekunden, die übersprungen werden („Noch eine Runde“ beginnt bei Atmen)
+  dauern: PHASEN.map((p) => p.dauer), // Dauer je Phase in diesem Ablauf (Ankommen ggf. länger)
   phase: -1,
   erdenSchritt: -1,
   atemWort: "",
@@ -133,6 +146,7 @@ function zeigePhase(index) {
   $("#akut-satz").textContent = phase.satz;
   $("#akut").dataset.phase = phase.name;
   sage("#phase-vorlesen", `${schritt} ${phase.satz}`);
+  if (phase.name !== "ankommen") stimme.stoppe(); // Stimme gehört nur zum Ankommen
   if (phase.name === "ankommen") {
     $("#atem-wort").textContent = "Du bist da.";
     $("#atem-takt").textContent = "Atme einfach mit, wenn du magst.";
@@ -187,15 +201,25 @@ function vergangeneSekunden() {
 function phaseZu(sekunden) {
   let rest = sekunden;
   for (let i = 0; i < PHASEN.length; i++) {
-    if (rest < PHASEN[i].dauer) return { index: i, inPhase: rest };
-    rest -= PHASEN[i].dauer;
+    if (rest < zustand.dauern[i]) return { index: i, inPhase: rest };
+    rest -= zustand.dauern[i];
   }
   return { index: PHASEN.length - 1, inPhase: rest };
 }
 
+/** Sekunden seit Beginn des Ankommens (nur sinnvoll, solange der Ablauf beim Ankommen ist). */
+function sekundenImAblauf() {
+  return vergangeneSekunden() + zustand.versatz;
+}
+
 function bild() {
   if (!zustand.laeuft || zustand.pausiert) return;
-  const { index, inPhase } = phaseZu(vergangeneSekunden() + zustand.versatz);
+  const s = sekundenImAblauf();
+  // Spricht die Stimme noch kurz vor Ende des Ankommens, verlängert es sich mit (nie abschneiden).
+  if (s < zustand.dauern[0] && stimme.spricht() && s > zustand.dauern[0] - RUHE_NACH_STIMME) {
+    zustand.dauern[0] = s + RUHE_NACH_STIMME;
+  }
+  const { index, inPhase } = phaseZu(s);
   if (index !== zustand.phase) zeigePhase(index);
   if (PHASEN[index].name === "erden") zeigeErden(inPhase);
   // Atemkreis folgt dem Ton, wenn er läuft – sonst der Uhr.
@@ -218,6 +242,18 @@ function meldeTon(versuch) {
  */
 export function starte(ab = "ankommen") {
   meldeTon(ton.starte());
+  // Die Stimme spricht nur, wenn der Ablauf mit dem Ankommen beginnt und eine Aufnahme da ist.
+  zustand.dauern = PHASEN.map((p) => p.dauer);
+  delete $("#akut").dataset.mitStimme;
+  if (ab === "ankommen") {
+    const art = stimme.spieleImAblauf(); // "spielt" | "wartet" | "aus"
+    if (art === "spielt") {
+      zustand.dauern[0] = Math.max(PHASEN[0].dauer, Math.ceil(stimme.dauer()) + RUHE_NACH_STIMME);
+      $("#akut").dataset.mitStimme = "ja";
+    }
+  } else {
+    stimme.stoppe();
+  }
   document.documentElement.dataset.ablauf = "laeuft"; // hält App-Updates zurück (app.js)
   const jetzt = performance.now();
   zustand.laeuft = true;
@@ -227,9 +263,8 @@ export function starte(ab = "ankommen") {
   zustand.aktivSeit = jetzt;
   zustand.atemAnker = jetzt;
   zustand.versatz = 0;
-  for (const p of PHASEN) {
-    if (p.name === ab) break;
-    zustand.versatz += p.dauer;
+  for (let i = 0; i < PHASEN.length && PHASEN[i].name !== ab; i++) {
+    zustand.versatz += zustand.dauern[i];
   }
   zustand.phase = -1;
   $("#akut-ablauf").hidden = false;
@@ -245,6 +280,7 @@ function zeigeAbschluss() {
   zustand.laeuft = false;
   cancelAnimationFrame(zustand.bild);
   ton.stoppeSanft();
+  stimme.stoppe();
   gibWachSperreFrei();
   sage("#phase-vorlesen", zeigePunkte(PHASEN.length));
   $("#akut").dataset.phase = "abschluss";
@@ -260,6 +296,7 @@ function pausiere() {
   zustand.angesammelt += performance.now() - zustand.aktivSeit;
   zustand.pausiert = true;
   cancelAnimationFrame(zustand.bild);
+  stimme.pausiere();
 }
 
 /** Vordergrund: an derselben Stelle weiter, mit einem neuen Atemzug. */
@@ -271,6 +308,7 @@ function setzeFort() {
   zustand.atemAnker = jetzt;
   zustand.atemWort = "";
   meldeTon(ton.setzeFort());
+  stimme.setzeFort();
   holeWachSperre();
   zustand.bild = requestAnimationFrame(bild);
 }
@@ -282,6 +320,7 @@ export function verlasse() {
   zustand.pausiert = false;
   cancelAnimationFrame(zustand.bild);
   ton.stoppeSanft();
+  stimme.stoppe();
   gibWachSperreFrei();
   $("#akut-unten").hidden = true;
   delete document.documentElement.dataset.ablauf;
@@ -295,6 +334,7 @@ export function laeuft() {
 /** Einmal beim Start der App: Knöpfe verbinden, Ton vorbereiten. */
 export function richteEin() {
   ton.bereiteVor();
+  stimme.bereiteVor();
   $("#sanft-beenden").addEventListener("click", zeigeAbschluss);
   $("#abschluss-ruhiger").addEventListener("click", () => {
     location.hash = "#start";
@@ -308,4 +348,19 @@ export function richteEin() {
     if (document.visibilityState === "hidden") pausiere();
     else setzeFort();
   });
+  document.addEventListener("ruhepol-stimme", (e) => stimmeMeldet(e.detail));
+}
+
+/** Rückmeldung der Stimme (js/stimme.js): Ankommen an die echte Wiedergabe anpassen. */
+function stimmeMeldet(art) {
+  if (!zustand.laeuft) return;
+  const s = sekundenImAblauf();
+  if (s >= zustand.dauern[0]) return; // Ankommen ist schon vorbei
+  if (art === "start") {
+    $("#akut").dataset.mitStimme = "ja";
+  } else if (art === "ende" || art === "fehler") {
+    // Nach dem Ende: 3 Sekunden Ruhe (mindestens bis 20 s), dann Atmen.
+    zustand.dauern[0] = Math.max(PHASEN[0].dauer, s + RUHE_NACH_STIMME);
+    if (art === "fehler") delete $("#akut").dataset.mitStimme;
+  }
 }
