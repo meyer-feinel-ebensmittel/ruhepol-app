@@ -18,8 +18,10 @@
     - Kein Heilungs- oder Behandlungsversprechen in den Sätzen.
     - Kein langes Luftanhalten (Standard-Rhythmus ohne Halten).
   Die vertraute Stimme (Bauschritt 4):
-    Liegt im Koffer eine Aufnahme, spricht sie beim Ankommen. Sie startet im selben Tipp wie
-    der Ablauf (sonst blockiert iOS den Ton) und pausiert im Hintergrund mit.
+    Beim Ankommen spricht die im Koffer gewählte Stimme: die eigene Aufnahme oder eine
+    mitgelieferte ruhige Frauen- bzw. Männerstimme (feste Tondateien, keine KI im Ablauf).
+    Sie startet im selben Tipp wie der Ablauf (sonst blockiert iOS den Ton) und pausiert
+    im Hintergrund mit. Das Label sagt, wer spricht.
     Das Ankommen richtet sich nach der tatsächlichen Wiedergabe (Befund Codex Runde 4, Nr. 1+2):
       - geplant: Länge der Aufnahme plus 3 Sekunden Ruhe, mindestens 20 s,
       - spricht sie noch (später Start, Ruckeln), verlängert sich das Ankommen mit,
@@ -61,6 +63,11 @@ const PHASEN = [
 ];
 const ABSCHLUSS = { wort: "Abschluss" };
 const RUHE_NACH_STIMME = 3; // Sekunden Stille nach der Aufnahme, bevor das Atmen beginnt
+const STIMM_LABEL = {
+  eigene: "Deine vertraute Stimme spricht",
+  frau: "Eine ruhige Stimme spricht",
+  mann: "Eine ruhige Stimme spricht",
+};
 const SCHRITTE = PHASEN.length + 1; // fünf Punkte
 
 const ERDEN = [
@@ -248,6 +255,7 @@ export function starte(ab = "ankommen") {
   if (ab === "ankommen") {
     const art = stimme.spieleImAblauf(); // "spielt" | "wartet" | "aus"
     if (art === "spielt") {
+      zeigeStimmLabel();
       zustand.dauern[0] = Math.max(PHASEN[0].dauer, Math.ceil(stimme.dauer()) + RUHE_NACH_STIMME);
       $("#akut").dataset.mitStimme = "ja";
     }
@@ -351,12 +359,18 @@ export function richteEin() {
   document.addEventListener("ruhepol-stimme", (e) => stimmeMeldet(e.detail));
 }
 
+/** Label über dem Satz: wer gerade spricht. */
+function zeigeStimmLabel() {
+  $("#stimme-label").textContent = STIMM_LABEL[stimme.quelle()] ?? STIMM_LABEL.frau;
+}
+
 /** Rückmeldung der Stimme (js/stimme.js): Ankommen an die echte Wiedergabe anpassen. */
 function stimmeMeldet(art) {
   if (!zustand.laeuft) return;
   const s = sekundenImAblauf();
   if (s >= zustand.dauern[0]) return; // Ankommen ist schon vorbei
   if (art === "start") {
+    zeigeStimmLabel();
     $("#akut").dataset.mitStimme = "ja";
   } else if (art === "ende" || art === "fehler") {
     // Nach dem Ende: 3 Sekunden Ruhe (mindestens bis 20 s), dann Atmen.

@@ -70,7 +70,7 @@
         <a class="zeile" href="#koffer">
           <span class="zeile-text">
             <span class="zeile-titel">Mein Koffer</span>
-            <span class="zeile-neben">Deine Stimme · Atmung und Klang folgen</span>
+            <span class="zeile-neben">Stimme · Atmung und Klang folgen</span>
           </span>
           <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
         </a>
@@ -130,7 +130,7 @@
     </section>
   </main>
 
-  <!-- ============ Ansicht: Mein Koffer (Bauschritt 4: Stimme) ============ -->
+  <!-- ============ Ansicht: Mein Koffer (Bauschritt 4: Stimme wählen und aufnehmen) ============ -->
   <main class="ansicht" id="koffer" data-ansicht="koffer" aria-labelledby="koffer-titel" hidden>
     <a class="zurueck" href="#start">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
@@ -142,10 +142,59 @@
     <section class="abschnitt stimme" id="stimme-abschnitt" data-zustand="leer" aria-labelledby="stimme-label-koffer">
       <h2 id="stimme-label-koffer" class="label">Stimme</h2>
 
+      <!-- Wahl: wer spricht beim Ankommen -->
+      <fieldset class="auswahl-liste stimm-wahl" id="stimm-wahl">
+        <legend class="nur-vorlesen">Wer spricht beim Ankommen?</legend>
+        <div class="wahl-zeile">
+          <span class="wahl-symbol" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M6 11.5a6 6 0 0 0 12 0M12 17.5V20.5"/></svg>
+          </span>
+          <label class="auswahl-zeile">
+            <input type="radio" name="stimme-wahl" value="eigene" disabled>
+            <span class="zeile-text">
+              <span class="zeile-titel">Deine Aufnahme</span>
+              <span class="zeile-neben" id="wahl-eigene-info">Noch keine Aufnahme · unten einsprechen</span>
+            </span>
+            <svg class="haken" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          </label>
+        </div>
+        <div class="wahl-zeile">
+          <button class="abspiel-kreis" type="button" data-probe="frau" data-titel="Probe hören: ruhige Frauenstimme" aria-label="Probe hören: ruhige Frauenstimme" data-spielt="nein">
+          <svg class="symbol-spielen" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+          <svg class="symbol-halt" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6v12M15.5 6v12"/></svg>
+          </button>
+          <label class="auswahl-zeile">
+            <input type="radio" name="stimme-wahl" value="frau">
+            <span class="zeile-text">
+              <span class="zeile-titel">Ruhige Frauenstimme</span>
+              <span class="zeile-neben">mitgeliefert · 0:15</span>
+            </span>
+            <svg class="haken" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          </label>
+        </div>
+        <div class="wahl-zeile">
+          <button class="abspiel-kreis" type="button" data-probe="mann" data-titel="Probe hören: ruhige Männerstimme" aria-label="Probe hören: ruhige Männerstimme" data-spielt="nein">
+          <svg class="symbol-spielen" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+          <svg class="symbol-halt" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6v12M15.5 6v12"/></svg>
+          </button>
+          <label class="auswahl-zeile">
+            <input type="radio" name="stimme-wahl" value="mann">
+            <span class="zeile-text">
+              <span class="zeile-titel">Ruhige Männerstimme</span>
+              <span class="zeile-neben">mitgeliefert · 0:14</span>
+            </span>
+            <svg class="haken" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          </label>
+        </div>
+      </fieldset>
+      <p class="stimm-hinweis">Die Frauen- und die Männerstimme sind mit dem Computer erzeugt (ElevenLabs). Sie sprechen die drei festen Sätze und liegen in der App – sie brauchen kein Internet.</p>
+
+      <h3 class="label stimm-unterlabel">Deine Aufnahme</h3>
+
       <!-- leer -->
       <div class="flaeche" id="stimme-leer">
         <p class="zeile-titel">Noch keine Aufnahme</p>
-        <p class="zeile-neben">Sprich ein paar ruhige Sätze ein – mit deiner Stimme oder der eines Menschen, dem du vertraust. Sie sprechen dann beim Ankommen. Bis dahin stehen dort feste Sätze zum Mitlesen.</p>
+        <p class="zeile-neben">Sprich ein paar ruhige Sätze ein – mit deiner Stimme oder der eines Menschen, dem du vertraust. Behältst du sie, spricht sie beim Ankommen. Bis dahin spricht die Stimme, die oben ausgewählt ist.</p>
       </div>
 
       <!-- gespeichert -->

@@ -1,7 +1,10 @@
 /*
   Ruhepol – „Mein Koffer“, Abschnitt Stimme (Bauschritt 4)
 
-  Aufnehmen, anhören, behalten oder verwerfen, löschen. Ablage: js/stimme.js.
+  Wählen, wer beim Ankommen spricht: die eigene Aufnahme, eine ruhige Frauen- oder
+  Männerstimme (mitgeliefert, feste Tondateien). Jede mitgelieferte Stimme hat „Probe hören“.
+  Ohne eigene Aufnahme ist die Frauenstimme gewählt; eine neu behaltene Aufnahme wird gewählt.
+  Aufnehmen, anhören, behalten oder verwerfen, löschen. Ablage und Wahl: js/stimme.js.
   Atmung, Klang und Ablauf folgen in den Bauschritten 5 und 6.
 
   Zustände des Abschnitts (data-zustand am Abschnitt):
@@ -47,6 +50,9 @@ const k = {
   probe: null,         // Spieler zum Anhören
   probeUrl: null,
   probeKnopf: null,    // welcher Knopf gerade abspielt
+  mitgeliefert: {},    // gelesene Bytes der mitgelieferten Stimmen (für „Probe hören“ im Tipp)
+  ladeFehler: {},      // mitgelieferte Stimme ließ sich nicht lesen
+  probeVersuch: 0,     // Nummer des letzten Abspielversuchs (gegen verspätete Fehler, Codex R5 Nr. 6)
 };
 
 /* ---------------- Anzeige ---------------- */
@@ -83,12 +89,92 @@ function zeige(zustand, fokus) {
   $("#neue-aufnahme").classList.toggle("pill-akzent", zustand === "leer");
   $("#neue-aufnahme").classList.toggle("pill-rand", zustand !== "leer");
 
-  if (k.gespeichert) $("#stimme-info").textContent = `${zeit(k.gespeichert.dauer)} · spricht beim Ankommen`;
+  if (k.gespeichert) {
+    $("#stimme-info").textContent = stimme.wirksam(true) === "eigene"
+      ? `${zeit(k.gespeichert.dauer)} · spricht beim Ankommen`
+      : `${zeit(k.gespeichert.dauer)} · oben nicht gewählt`;
+  }
+  zeigeWahl();
   if (k.entwurf) $("#entwurf-info").textContent = zeit(k.entwurf.dauer);
   $("#entwurf-hinweis").textContent = k.gespeichert
     ? "Hör sie dir in Ruhe an. Behältst du sie, ersetzt sie deine bisherige Aufnahme."
     : "Hör sie dir in Ruhe an. Behältst du sie, spricht sie ab jetzt beim Ankommen.";
   if (fokus) $(fokus)?.focus({ preventScroll: false });
+}
+
+/* ---------------- Wahl der Stimme ---------------- */
+
+const NAMEN = { eigene: "deine Aufnahme", frau: "die ruhige Frauenstimme", mann: "die ruhige Männerstimme" };
+
+/** Häkchen auf die Stimme, die wirklich spricht. „Deine Aufnahme“ ist erst mit Aufnahme wählbar. */
+function zeigeWahl() {
+  const hatEigene = Boolean(k.gespeichert);
+  const wirksam = stimme.wirksam(hatEigene);
+  for (const feld of document.querySelectorAll('input[name="stimme-wahl"]')) {
+    feld.checked = feld.value === wirksam;
+    if (feld.value === "eigene") feld.disabled = !hatEigene || k.beschaeftigt;
+  }
+  $("#wahl-eigene-info").textContent = hatEigene
+    ? `${zeit(k.gespeichert.dauer)} · im Gerät gespeichert`
+    : "Noch keine Aufnahme · unten einsprechen";
+}
+
+async function waehle(e) {
+  const wert = e.currentTarget.value;
+  if (k.beschaeftigt || !e.currentTarget.checked) return;
+  melde("");
+  const gemerkt = await stimme.waehle(wert);
+  zeige(k.zustand);
+  if (!gemerkt) {
+    melde("Die Wahl ließ sich auf diesem Gerät gerade nicht speichern.");
+    return;
+  }
+  pruefeStimme();
+}
+
+/** Text: wer beim Ankommen wirklich spricht (nur was bereitliegt). */
+function werSpricht() {
+  const quelle = stimme.quelle();
+  return quelle ? `spricht ${NAMEN[quelle]}` : "stehen nur die festen Sätze";
+}
+
+/** Häkchen und Wirklichkeit vergleichen: Liegt die gewählte Stimme nicht bereit, sagen wir es (Codex R5 Nr. 3). */
+async function pruefeStimme() {
+  await stimme.fertigVorbereitet();
+  if (stimme.quelle() !== stimme.wirksam(Boolean(k.gespeichert))) {
+    melde(`Die gewählte Stimme ließ sich gerade nicht laden. Beim Ankommen ${werSpricht()}.`);
+  }
+}
+
+/** Mitgelieferte Stimmen vorab lesen, damit „Probe hören“ direkt im Tipp spielen kann (iOS). */
+function leseMitgelieferte() {
+  for (const art of Object.keys(stimme.MITGELIEFERT)) {
+    if (k.mitgeliefert[art]) continue;
+    stimme.ladeMitgeliefert(art).then(
+      (bytes) => {
+        k.mitgeliefert[art] = bytes;
+        delete k.ladeFehler[art];
+        if ($("#stimme-meldung").textContent === LADE_HINWEIS) melde(""); // Hinweis erledigt (Nr. 5)
+      },
+      () => {
+        k.ladeFehler[art] = true;
+      },
+    );
+  }
+}
+
+const LADE_HINWEIS = "Die Stimme wird noch geladen. Tippe gleich noch einmal.";
+
+function probeMitgeliefert(knopf) {
+  const art = knopf.dataset.probe;
+  const bytes = k.mitgeliefert[art];
+  if (!bytes && k.probeKnopf !== knopf) {
+    const fehlte = k.ladeFehler[art];
+    leseMitgelieferte(); // erneut versuchen
+    melde(fehlte ? "Die Probe ließ sich gerade nicht laden. Versuch es bitte gleich noch einmal." : LADE_HINWEIS);
+    return;
+  }
+  schalteProbe(knopf, stimme.MITGELIEFERT[art].typ, bytes);
 }
 
 /* ---------------- Anhören ---------------- */
@@ -101,6 +187,7 @@ function stoppeProbe() {
 
 /** Hörprobe ganz lösen: anhalten, Quelle trennen, Speicher freigeben (Nr. 8). */
 function leereProbe() {
+  k.probeVersuch += 1; // ein noch offener Abspielversuch gilt nicht mehr
   stoppeProbe();
   if (k.probe) {
     k.probe.removeAttribute("src");
@@ -123,6 +210,7 @@ function schalteProbe(knopf, typ, daten) {
     return;
   }
   leereProbe();
+  const versuch = ++k.probeVersuch;
   if (!k.probe) {
     k.probe = new Audio();
     k.probe.addEventListener("ended", stoppeProbe);
@@ -133,6 +221,7 @@ function schalteProbe(knopf, typ, daten) {
   setzeKnopf(knopf, true);
   setzeSitzung("playback");
   Promise.resolve(k.probe.play()).catch(() => {
+    if (versuch !== k.probeVersuch || k.probeKnopf !== knopf) return; // inzwischen anderer Versuch
     stoppeProbe();
     melde("Abspielen ging gerade nicht. Versuch es bitte noch einmal.");
   });
@@ -302,6 +391,9 @@ function setzeBeschaeftigt(an) {
     "#loeschen-nein", "#stimme-anhoeren", "#stimme-loeschen", "#neue-aufnahme"]) {
     $(id).disabled = an;
   }
+  for (const el of document.querySelectorAll('#stimm-wahl input, #stimm-wahl [data-probe]')) {
+    el.disabled = an || (el.value === "eigene" && !k.gespeichert);
+  }
   $("#stimme-abschnitt").setAttribute("aria-busy", an ? "true" : "false");
 }
 
@@ -316,7 +408,9 @@ async function behalten() {
     if (k.entwurf === entwurf) k.entwurf = null;
     setzeBeschaeftigt(false);
     zeige("gespeichert", "#stimme-anhoeren");
-    melde("Gespeichert. Deine Stimme spricht ab jetzt beim Ankommen.");
+    melde(stimme.quelle() === "eigene"
+      ? "Gespeichert. Deine Stimme spricht ab jetzt beim Ankommen."
+      : `Gespeichert. Die Wahl ließ sich nicht ändern – beim Ankommen ${werSpricht()}.`);
     document.dispatchEvent(new CustomEvent("ruhepol-gespeichert")); // app.js fragt erneut um dauerhaften Speicher
   } catch (fehler) {
     setzeBeschaeftigt(false);
@@ -351,7 +445,7 @@ async function loeschen() {
     k.gespeichert = null;
     setzeBeschaeftigt(false);
     zeige("leer", "#neue-aufnahme");
-    melde("Gelöscht. Beim Ankommen stehen wieder die festen Sätze.");
+    melde(`Gelöscht. Beim Ankommen ${werSpricht()}.`);
   } catch {
     setzeBeschaeftigt(false);
     zeige("gespeichert", "#stimme-loeschen");
@@ -363,6 +457,7 @@ async function loeschen() {
 
 /** Beim Öffnen der Seite: Stand aus der Ablage zeigen. */
 export async function zeigeSeite() {
+  leseMitgelieferte();
   try {
     k.gespeichert = (await stimme.lade()) ?? null;
   } catch {
@@ -378,6 +473,7 @@ export async function zeigeSeite() {
     sageAn(k.ansageOffen);
     k.ansageOffen = "";
   }
+  pruefeStimme();
 }
 
 /** Seite verlassen oder App im Hintergrund: Anhören stoppen, laufende Aufnahme beenden. */
@@ -404,6 +500,12 @@ export function richteEin() {
   $("#loeschen-nein").addEventListener("click", () => {
     if (!k.beschaeftigt) zeige("gespeichert", "#stimme-loeschen");
   });
+  for (const feld of document.querySelectorAll('input[name="stimme-wahl"]')) {
+    feld.addEventListener("change", waehle);
+  }
+  for (const knopf of document.querySelectorAll("#stimm-wahl [data-probe]")) {
+    knopf.addEventListener("click", (e) => probeMitgeliefert(e.currentTarget));
+  }
   $("#stimme-anhoeren").addEventListener("click", (e) => {
     if (k.gespeichert) schalteProbe(e.currentTarget, k.gespeichert.typ, k.gespeichert.bytes);
   });

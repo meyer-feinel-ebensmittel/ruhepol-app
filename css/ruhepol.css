@@ -730,6 +730,40 @@ ul.zeilen { list-style: none; margin: 0; padding: 0; }
 }
 .koffer-meldung:empty { min-height: 0; }
 
+/* Mein Koffer – Wahl der Stimme (Zeilen wie die Farbwelt, Probe-Kreis links) */
+.stimm-wahl { margin-top: 2px; }
+.wahl-zeile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-left: 4px;
+  border-bottom: 1px solid var(--linie);
+}
+.wahl-zeile > .auswahl-zeile { flex: 1; min-width: 0; border-bottom: 0; padding-left: 0; }
+.wahl-symbol {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px; height: 52px;
+  border-radius: 50%;
+  border: 1px solid var(--linie);
+  color: var(--gedaempft);
+}
+.wahl-symbol svg {
+  width: 22px; height: 22px;
+  fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+}
+.auswahl-zeile:has(input:disabled) { cursor: default; }
+.auswahl-zeile:has(input:disabled):active { background: none; }
+.auswahl-zeile:has(input:disabled) .zeile-titel { color: var(--gedaempft); }
+.stimm-hinweis {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--gedaempft);
+}
+.stimm-unterlabel { margin: 10px 0 -4px; }
+
 /* ---------- Weniger Bewegung, wenn im iPhone eingestellt ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

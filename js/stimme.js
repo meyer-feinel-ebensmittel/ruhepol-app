@@ -1,5 +1,5 @@
 /*
-  Ruhepol – die vertraute Stimme: Ablage im Gerät und Abspielen im Ablauf (Bauschritt 4)
+  Ruhepol – die Stimme beim Ankommen: Ablage, Wahl und Abspielen im Ablauf (Bauschritt 4)
 
   Was diese Datei tut:
     1. Ablage:   Eine Aufnahme liegt in der Gerätedatenbank (IndexedDB "ruhepol",
@@ -13,7 +13,18 @@
                  sobald sie gelesen ist (Befund Codex Runde 4, Nr. 1).
     3. Mehrere Fenster: Speichern und Löschen werden anderen offenen Fenstern der App
                  gemeldet (BroadcastChannel – bleibt im Gerät, keine Verbindung nach außen).
-    Aufnehmen, Anhören und Löschen auf der Seite „Mein Koffer“: js/koffer.js.
+    4. Wahl:     Im Koffer wird gewählt, wer beim Ankommen spricht (Änderungswunsch Marco):
+                   eigene  die eigene Aufnahme (erste Wahl, sobald eine gespeichert ist)
+                   frau    mitgelieferte ruhige Frauenstimme (Standard ohne eigene Aufnahme)
+                   mann    mitgelieferte ruhige Männerstimme
+                 Die mitgelieferten Stimmen sind feste, vorher erzeugte und geprüfte Tondateien
+                 (ElevenLabs, Nachweis: nachweise/stimmen/QUELLE-UND-LIZENZ.md). Sie liegen in
+                 der App und in der Offline-Kopie – im Ablauf spricht keine KI.
+                 Sie werden vorab gelesen und wie die eigene Aufnahme aus dem Speicher gespielt:
+                 Ein Tonspieler fragt Dateien sonst stückweise an, und das beantwortet die
+                 Offline-Kopie nicht zuverlässig (Safari).
+                 Die Wahl liegt nur im Gerät (localStorage "ruhepol-stimme").
+    Aufnehmen, Anhören, Löschen und Wählen auf der Seite „Mein Koffer“: js/koffer.js.
 
   Meldungen an den Ablauf (js/akut.js), als Ereignis "ruhepol-stimme" am document:
     "start"  die Stimme ist wirklich zu hören
@@ -90,20 +101,113 @@ export function lade() {
   return imBereich("readonly", (b) => b.get(STIMME_ID));
 }
 
-/** Speichert die Aufnahme (ersetzt eine frühere), lädt sie für den Ablauf und meldet es anderen Fenstern. */
+/**
+ * Speichert die Aufnahme (ersetzt eine frühere) und wählt sie – die eigene Stimme ist erste Wahl.
+ * Lädt sie für den Ablauf und meldet es anderen Fenstern.
+ */
 export async function speichere({ typ, dauer, bytes }) {
   const eintrag = { id: STIMME_ID, typ, dauer, erstellt: Date.now(), bytes };
   await imBereich("readwrite", (b) => b.put(eintrag));
-  stelleBereit(eintrag);
+  eigeneDa = true;
+  merkeWahl("eigene");
   meldeFenster("gespeichert");
+  if (wirksam() === "eigene") {
+    ablauf.vorbereitung += 1; // eine noch laufende Vorbereitung gilt nicht mehr
+    ablauf.laedt = false;
+    stelleBereit({ ...eintrag, quelle: "eigene" });
+    ablauf.geladen = true;
+  } else {
+    await bereiteVor(); // Wahl ließ sich nicht ändern: die bisherige Stimme bleibt (Codex R5 Nr. 3)
+  }
   return eintrag;
 }
 
-/** Löscht die Aufnahme. Der Ablauf läuft danach wieder mit den festen Sätzen. */
+/** Löscht die Aufnahme. Danach spricht beim Ankommen die gewählte mitgelieferte Stimme. */
 export async function loesche() {
   await imBereich("readwrite", (b) => b.delete(STIMME_ID));
-  stelleBereit(null);
+  eigeneDa = false;
+  if (gewaehlt() === "eigene") merkeWahl(null);
   meldeFenster("geloescht");
+  await bereiteVor();
+}
+
+/* ---------------- Wahl der Stimme ---------------- */
+
+const SCHLUESSEL_WAHL = "ruhepol-stimme";
+const WAHLEN = ["eigene", "frau", "mann"];
+
+/** Mitgelieferte Stimmen: feste Tondateien der drei Ankommen-Sätze (Dauer in Sekunden). */
+export const MITGELIEFERT = {
+  frau: { datei: "./stimmen/ankommen-frau.wav", typ: "audio/wav", dauer: 15.4 },
+  mann: { datei: "./stimmen/ankommen-mann.wav", typ: "audio/wav", dauer: 13.7 },
+};
+
+let eigeneDa = false; // liegt eine eigene Aufnahme im Gerät (Stand beim letzten Lesen)?
+
+/** Die ausdrücklich gewählte Stimme oder null (noch nie gewählt). */
+export function gewaehlt() {
+  try {
+    const wert = localStorage.getItem(SCHLUESSEL_WAHL);
+    return WAHLEN.includes(wert) ? wert : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Merkt die Wahl. false, wenn das Gerät sie nicht speichern lässt (dann gilt die bisherige). */
+function merkeWahl(wert) {
+  try {
+    if (wert) localStorage.setItem(SCHLUESSEL_WAHL, wert);
+    else localStorage.removeItem(SCHLUESSEL_WAHL);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Wer spricht beim Ankommen? Eine gewählte mitgelieferte Stimme, sonst die eigene Aufnahme,
+ * sonst die Frauenstimme. „eigene“ ohne Aufnahme wird zur Frauenstimme.
+ */
+export function wirksam(hatEigene = eigeneDa) {
+  const wahl = gewaehlt();
+  if (wahl === "frau" || wahl === "mann") return wahl;
+  return hatEigene ? "eigene" : "frau";
+}
+
+/** Im Koffer gewählt: merken, Spieler neu bereitlegen, andere Fenster benachrichtigen. false = nicht gemerkt. */
+export async function waehle(wert) {
+  if (!WAHLEN.includes(wert)) return false;
+  const gemerkt = merkeWahl(wert);
+  if (gemerkt) meldeFenster("gewaehlt");
+  await bereiteVor();
+  return gemerkt;
+}
+
+/** Hat das Gerät eine eigene Aufnahme (Stand der letzten Vorbereitung)? */
+export function hatEigene() {
+  return eigeneDa;
+}
+
+/** Wartet, bis die zuletzt angestoßene Vorbereitung fertig ist. */
+export async function fertigVorbereitet() {
+  while (ablauf.laedt) await ablauf.letzte;
+}
+
+const dateien = {};
+
+/** Liest eine mitgelieferte Stimme (aus der Offline-Kopie) als Bytes. */
+export function ladeMitgeliefert(art) {
+  dateien[art] ??= fetch(MITGELIEFERT[art].datei)
+    .then((antwort) => {
+      if (!antwort.ok) throw new Error(`Stimme ${art}: ${antwort.status}`);
+      return antwort.arrayBuffer();
+    })
+    .catch((fehler) => {
+      delete dateien[art]; // beim nächsten Mal neu versuchen
+      throw fehler;
+    });
+  return dateien[art];
 }
 
 /* ---------------- 2. Mehrere Fenster ---------------- */
@@ -126,8 +230,18 @@ function meldeFenster(art) {
 
 /** Ein anderes Fenster hat gespeichert oder gelöscht: eigene Kopie erneuern, Koffer benachrichtigen. */
 kanal?.addEventListener("message", (e) => {
-  if (e.data?.stimme !== "gespeichert" && e.data?.stimme !== "geloescht") return;
-  bereiteVor().then(() => document.dispatchEvent(new CustomEvent("ruhepol-stimme-geaendert")));
+  const art = e.data?.stimme;
+  if (!["gespeichert", "geloescht", "gewaehlt"].includes(art)) return;
+  const meldeKoffer = () => document.dispatchEvent(new CustomEvent("ruhepol-stimme-geaendert"));
+  // Spricht hier gerade eine Stimme, gilt die Änderung erst für den nächsten Ablauf (Codex R5 Nr. 1).
+  // Ausnahme: Die gerade gespielte eigene Aufnahme wurde gelöscht – dann sofort anhalten.
+  const laeuftGerade = ablauf.aktiv || ablauf.wartet;
+  if (laeuftGerade && !(art === "geloescht" && ablauf.quelle === "eigene")) {
+    ablauf.spaeter = true;
+    meldeKoffer();
+    return;
+  }
+  bereiteVor().then(meldeKoffer);
 });
 
 /* ---------------- 3. Abspielen im Ablauf ---------------- */
@@ -141,6 +255,11 @@ const ablauf = {
   echt: false,     // spielt gerade die Aufnahme (nicht der stille Freigabe-Ton)?
   aktiv: false,    // soll sie in diesem Ablauf gerade spielen?
   wartet: false,   // Tipp kam vor dem Lesen: Stimme beginnt, sobald sie gelesen ist
+  quelle: null,    // "eigene" | "frau" | "mann": wer im Spieler liegt
+  vorbereitung: 0, // Nummer der letzten Vorbereitung (gegen verspätete Ergebnisse)
+  laedt: false,    // eine Vorbereitung läuft – neue Abläufe nehmen den Wartepfad
+  letzte: null,    // Versprechen der letzten Vorbereitung
+  spaeter: false,  // Änderung aus anderem Fenster, sobald die Stimme fertig ist
 };
 
 function meldeAblauf(art) {
@@ -213,6 +332,7 @@ function stelleBereit(eintrag) {
   ablauf.bereit = false;
   ablauf.echt = false;
   ablauf.dauer = 0;
+  ablauf.quelle = null;
   const s = spieler();
   if (!eintrag?.bytes) {
     s.removeAttribute("src");
@@ -223,24 +343,61 @@ function stelleBereit(eintrag) {
   s.src = ablauf.url;
   ablauf.echt = true;
   ablauf.dauer = eintrag.dauer;
+  ablauf.quelle = eintrag.quelle;
   ablauf.bereit = true;
   if (warteteNoch) {
     // Der Tipp kam vor dem Lesen und der Ablauf ist noch beim Ankommen: jetzt sprechen.
+    // Ist die App gerade im Hintergrund, erst beim Zurückkommen (setzeFort, Codex R5 Nr. 4).
     ablauf.aktiv = true;
-    weiter();
+    if (document.visibilityState !== "hidden") weiter();
   }
 }
 
-/** Beim Öffnen der App (und nach Änderungen in einem anderen Fenster): Aufnahme bereitlegen. */
-export async function bereiteVor() {
+/**
+ * Beim Öffnen der App und nach jeder Änderung: die wirksame Stimme in den Spieler legen.
+ * Ohne lesbare Ablage spricht die mitgelieferte Stimme; geht auch das nicht, stehen nur die festen Sätze.
+ */
+export function bereiteVor() {
   spieler();
+  const nr = ++ablauf.vorbereitung;
+  // Die alte Quelle gilt für neue Abläufe nicht mehr: ein Start jetzt nimmt den Wartepfad (Codex R5 Nr. 2).
+  // Eine gerade sprechende Stimme bleibt unberührt, bis die neue bereitliegt.
+  ablauf.laedt = true;
+  if (!ablauf.aktiv) ablauf.bereit = false;
+  ablauf.letzte = bereite(nr);
+  return ablauf.letzte;
+}
+
+async function bereite(nr) {
+  let eintrag = null;
   try {
-    stelleBereit(await lade());
+    let eigene;
+    try {
+      eigene = await lade();
+    } catch {
+      eigene = undefined; // Ablage nicht lesbar
+    }
+    if (nr !== ablauf.vorbereitung) return; // veraltet: nichts übernehmen
+    eigeneDa = Boolean(eigene?.bytes);
+    const quelle = wirksam();
+    if (quelle === "eigene") {
+      eintrag = { ...eigene, quelle };
+    } else {
+      const { typ, dauer } = MITGELIEFERT[quelle];
+      eintrag = { typ, dauer, bytes: await ladeMitgeliefert(quelle), quelle };
+    }
   } catch {
-    stelleBereit(null); // ohne Ablage: Ablauf mit festen Sätzen
-  } finally {
-    ablauf.geladen = true;
+    eintrag = null;
   }
+  if (nr !== ablauf.vorbereitung) return; // inzwischen neu gewählt oder gespeichert
+  ablauf.laedt = false;
+  stelleBereit(eintrag);
+  ablauf.geladen = true;
+}
+
+/** Wer liegt im Spieler bereit: "eigene" | "frau" | "mann" oder null. */
+export function quelle() {
+  return ablauf.bereit ? ablauf.quelle : null;
 }
 
 /** Liegt eine Aufnahme bereit? Dann ihre Dauer in Sekunden, sonst 0. */
@@ -265,7 +422,7 @@ export function spieleImAblauf() {
     weiter();
     return "spielt";
   }
-  if (ablauf.geladen) return "aus";
+  if (ablauf.geladen && !ablauf.laedt) return "aus";
   // Noch nicht gelesen: Spieler jetzt im Tipp mit Stille freigeben, Stimme folgt.
   ablauf.wartet = true;
   s.src = ablauf.stille ??= stilleUrl();
@@ -292,7 +449,7 @@ function weiter() {
 
 /** Hintergrund: anhalten, die Stelle bleibt. */
 export function pausiere() {
-  if (ablauf.aktiv) ablauf.spieler.pause();
+  if (ablauf.aktiv || ablauf.wartet) ablauf.spieler.pause();
 }
 
 /** Vordergrund: dort weiter, wo die Stimme stand. */
@@ -307,4 +464,9 @@ export function stoppe() {
   ablauf.wartet = false;
   ablauf.spieler?.pause();
   delete document.documentElement.dataset.stimme;
+  if (ablauf.spaeter) {
+    // Änderung aus einem anderen Fenster, die während der Stimme zurückgestellt war
+    ablauf.spaeter = false;
+    bereiteVor().then(() => document.dispatchEvent(new CustomEvent("ruhepol-stimme-geaendert")));
+  }
 }

@@ -3,7 +3,7 @@
 
   Was diese Datei tut:
     1. Ansichten:   zeigt Start, Akuthilfe, Mein Koffer, Einstellungen oder Hilfe – je nach #… in der Adresse.
-                    Mein Koffer (js/koffer.js): Stimme aufnehmen, anhören, löschen.
+                    Mein Koffer (js/koffer.js): Stimme wählen, aufnehmen, anhören, löschen.
                     Der große Knopf startet die Akuthilfe sofort (Ablauf: js/akut.js).
                     Wer die Akuthilfe verlässt (Hilfe, Zurück-Geste), beendet sie sanft.
     2. Farbwelt:    Nachtblau (Standard), Sand, Waldgrün; die Wahl bleibt im Gerät gespeichert.
@@ -29,7 +29,7 @@ import * as akut from "./akut.js";
 import * as koffer from "./koffer.js";
 
 // Muss zu VERSION in sw.js passen. Hochzählen, wenn sich eine Datei ändert.
-const BUILD = "s4-v2";
+const BUILD = "s4-v4";
 
 const ANSICHTEN = ["start", "akut", "koffer", "einstellungen", "hilfe"];
 const FARBWELTEN = {
