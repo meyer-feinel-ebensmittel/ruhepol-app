@@ -187,7 +187,7 @@
           </label>
         </div>
       </fieldset>
-      <p class="stimm-hinweis">Die Frauen- und die Männerstimme sind mit dem Computer erzeugt (ElevenLabs). Sie sprechen die drei festen Sätze und liegen in der App – sie brauchen kein Internet.</p>
+      <p class="stimm-hinweis">Die Frauen- und die Männerstimme sind mit dem Computer erzeugt (ElevenLabs). Sie sprechen feste, vorher aufgenommene Sätze und liegen in der App – sie brauchen kein Internet.</p>
 
       <h3 class="label stimm-unterlabel">Deine Aufnahme</h3>
 
@@ -260,28 +260,178 @@
       <p class="nur-vorlesen" id="stimme-ansage" aria-live="polite"></p>
     </section>
 
-    <section class="abschnitt" aria-labelledby="folgt-label">
-      <h2 id="folgt-label" class="label">Kommt noch</h2>
-      <ul class="zeilen">
-        <li class="zeile zeile-folgt">
+    <!-- Bauschritt 6: Stimm-Begleitung, Atmung, Klang, Ablauf & Dauer (js/koffer-wahl.js) -->
+    <section class="abschnitt" aria-labelledby="begleitung-label">
+      <h2 id="begleitung-label" class="label">Stimm-Begleitung</h2>
+      <fieldset class="auswahl-liste" id="begleitung-wahl">
+        <legend class="nur-vorlesen">Wie viel spricht die Stimme im Ablauf?</legend>
+        <label class="auswahl-zeile">
+          <input type="radio" name="begleitung" value="begleitend">
           <span class="zeile-text">
-            <span class="zeile-titel">Klang</span>
-            <span class="zeile-neben">Regen ist eingestellt · Meer und Wald zur Wahl folgen in Bauschritt 6</span>
+            <span class="zeile-titel">Begleitend</span>
+            <span class="zeile-neben">Die Stimme führt dich durch alle Phasen und wird dann still.</span>
           </span>
-        </li>
-        <li class="zeile zeile-folgt">
+          <svg class="haken" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </label>
+        <label class="auswahl-zeile">
+          <input type="radio" name="begleitung" value="dezent">
           <span class="zeile-text">
-            <span class="zeile-titel">Atmung</span>
-            <span class="zeile-neben">Drei Rhythmen zur Wahl · folgt in Bauschritt 6</span>
+            <span class="zeile-titel">Dezent</span>
+            <span class="zeile-neben">Nur ein paar Worte am Anfang jeder Phase.</span>
           </span>
-        </li>
-        <li class="zeile zeile-folgt">
+          <svg class="haken" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </label>
+        <label class="auswahl-zeile">
+          <input type="radio" name="begleitung" value="aus">
           <span class="zeile-text">
-            <span class="zeile-titel">Ablauf &amp; Dauer</span>
-            <span class="zeile-neben">Bausteine ordnen und kürzen · folgt in Bauschritt 6</span>
+            <span class="zeile-titel">Aus</span>
+            <span class="zeile-neben">Keine Stimme. Kreis, Klang und Text bleiben.</span>
           </span>
+          <svg class="haken" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </label>
+      </fieldset>
+      <p class="stimm-hinweis">Es spricht die oben gewählte Stimme. Ist deine Aufnahme gewählt, spricht sie das Ankommen – danach begleitet die ruhige Frauenstimme.</p>
+    </section>
+
+    <section class="abschnitt" aria-labelledby="atmung-label">
+      <h2 id="atmung-label" class="label">Atmung</h2>
+      <fieldset class="auswahl-liste" id="rhythmus-wahl">
+        <legend class="nur-vorlesen">Atemrhythmus</legend>
+        <label class="auswahl-zeile">
+          <input type="radio" name="rhythmus" value="ruhig">
+          <span class="zeile-text">
+            <span class="zeile-titel">Ruhig · 4–6</span>
+            <span class="zeile-neben">4 s ein, 6 s aus. Gut für den Akutfall.</span>
+          </span>
+          <svg class="haken" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </label>
+        <label class="auswahl-zeile">
+          <input type="radio" name="rhythmus" value="box">
+          <span class="zeile-text">
+            <span class="zeile-titel">Box · 4-4-4-4</span>
+            <span class="zeile-neben">Ein, halten, aus, halten, je 4 s.</span>
+          </span>
+          <svg class="haken" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </label>
+        <label class="auswahl-zeile">
+          <input type="radio" name="rhythmus" value="tief">
+          <span class="zeile-text">
+            <span class="zeile-titel">Tief · 4-7-8</span>
+            <span class="zeile-neben">Eher für ruhige Momente. Im Akutfall lieber <span class="kein-umbruch">Ruhig 4–6</span>.</span>
+          </span>
+          <svg class="haken" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </label>
+      </fieldset>
+    </section>
+
+    <section class="abschnitt" aria-labelledby="klang-label">
+      <h2 id="klang-label" class="label">Klang</h2>
+      <fieldset class="auswahl-liste" id="klang-wahl">
+        <legend class="nur-vorlesen">Naturklang</legend>
+        <label class="auswahl-zeile">
+          <input type="radio" name="klang" value="regen">
+          <span class="zeile-text">
+            <span class="zeile-titel">Regen</span>
+            <span class="zeile-neben">Sommerregen auf einer Terrasse</span>
+          </span>
+          <svg class="haken" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </label>
+        <label class="auswahl-zeile">
+          <input type="radio" name="klang" value="meer">
+          <span class="zeile-text">
+            <span class="zeile-titel">Meer</span>
+            <span class="zeile-neben">Wellen an einem Strand in der Bretagne</span>
+          </span>
+          <svg class="haken" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </label>
+        <label class="auswahl-zeile">
+          <input type="radio" name="klang" value="wald">
+          <span class="zeile-text">
+            <span class="zeile-titel">Wald</span>
+            <span class="zeile-neben">kleiner Bach und Vögel im Wald</span>
+          </span>
+          <svg class="haken" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </label>
+      </fieldset>
+
+      <div class="laut-block">
+        <label class="laut-titel" for="laut-regler">Lautstärke des Klangs</label>
+        <output class="laut-wert" id="laut-wert" for="laut-regler">mittel</output>
+        <div class="laut-zeile">
+          <button class="rund-knopf" type="button" id="laut-leiser" aria-label="Klang leiser">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg>
+          </button>
+          <input class="laut-regler" type="range" id="laut-regler" min="-6" max="6" step="1" value="0" aria-valuetext="mittel">
+          <button class="rund-knopf" type="button" id="laut-lauter" aria-label="Klang lauter">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg>
+          </button>
+        </div>
+        <p class="zeile-neben">Die Stimme bleibt immer gleich laut und klar darüber.</p>
+        <button class="pill pill-rand probe-knopf" type="button" id="klang-probe" data-spielt="nein">Probe hören</button>
+      </div>
+    </section>
+
+    <section class="abschnitt" aria-labelledby="ablauf-label">
+      <h2 id="ablauf-label" class="label">Ablauf &amp; Dauer</h2>
+      <ol class="ablauf-liste" id="ablauf-liste">
+        <li class="ablauf-fest">
+          <span class="zeile-titel">Ankommen</span>
+          <span class="zeile-neben">etwa 20 Sekunden · immer zuerst</span>
         </li>
-      </ul>
+        <li class="ablauf-teil" data-teil="atmen">
+          <div class="ablauf-kopf">
+            <span class="zeile-titel" id="teil-atmen-titel">Atmen</span>
+            <label class="schalter">
+              <input type="checkbox" id="teil-atmen-an" aria-describedby="teil-atmen-titel">
+              <span class="schalter-text">im Ablauf</span>
+            </label>
+          </div>
+          <fieldset class="dauer-wahl" aria-labelledby="teil-atmen-titel">
+            <legend class="nur-vorlesen">Dauer Atmen</legend>
+            <label><input type="radio" name="dauer-atmen" value="1"><span>1 Min.</span></label>
+            <label><input type="radio" name="dauer-atmen" value="2"><span>2 Min.</span></label>
+            <label><input type="radio" name="dauer-atmen" value="3"><span>3 Min.</span></label>
+            <label><input type="radio" name="dauer-atmen" value="5"><span>5 Min.</span></label>
+          </fieldset>
+        </li>
+        <li class="ablauf-tausch">
+          <button class="pill pill-rand tausch-knopf" type="button" id="ablauf-tauschen">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v15M4.5 15.5 8 19l3.5-3.5M16 20V5M12.5 8.5 16 5l3.5 3.5"/></svg>
+            <span id="tausch-text">Erden vor Atmen</span>
+          </button>
+        </li>
+        <li class="ablauf-teil" data-teil="erden">
+          <div class="ablauf-kopf">
+            <span class="zeile-titel" id="teil-erden-titel">Erden</span>
+            <label class="schalter">
+              <input type="checkbox" id="teil-erden-an" aria-describedby="teil-erden-titel">
+              <span class="schalter-text">im Ablauf</span>
+            </label>
+          </div>
+          <fieldset class="dauer-wahl" aria-labelledby="teil-erden-titel">
+            <legend class="nur-vorlesen">Dauer Erden</legend>
+            <label><input type="radio" name="dauer-erden" value="1"><span>1 Min.</span></label>
+            <label><input type="radio" name="dauer-erden" value="2"><span>2 Min.</span></label>
+          </fieldset>
+        </li>
+        <li class="ablauf-fest">
+          <span class="zeile-titel">Halten</span>
+          <span class="zeile-neben">bis du beendest · immer zuletzt</span>
+        </li>
+      </ol>
+      <p class="koffer-meldung" id="wahl-meldung" aria-live="polite"></p>
+    </section>
+
+    <section class="abschnitt zuruecksetzen">
+      <button class="text-knopf" type="button" id="grund-frage">Auf Grundeinstellung zurück</button>
+      <div class="flaeche" id="grund-rueckfrage" hidden>
+        <p class="zeile-titel">Alles im Koffer zurücksetzen?</p>
+        <p class="zeile-neben">Begleitung, Atmung, Klang, Lautstärke und Ablauf gehen auf die Grundeinstellung. Deine Stimmwahl und deine Aufnahme bleiben.</p>
+        <div class="knopf-reihe">
+          <button class="pill pill-akzent" type="button" id="grund-ja">Zurücksetzen</button>
+          <button class="pill pill-rand" type="button" id="grund-nein">Abbrechen</button>
+        </div>
+      </div>
     </section>
   </main>
 

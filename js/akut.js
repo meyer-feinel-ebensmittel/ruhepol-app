@@ -32,47 +32,68 @@
   Der Klang (Bauschritt 5, js/ton.js): Regen, Meer oder Wald läuft leise durch den ganzen Ablauf,
     atmet dezent mit dem Kreis, wird unter der Stimme leiser und klingt beim Beenden sanft aus.
     Der Atemkreis folgt der Uhr des Klangs. Im Hintergrund hält er mit an.
-  Später (Bauschritt 6): Klang, Dauer und Rhythmus aus dem Koffer.
+  Bauschritt 6 (Koffer, js/einstellungen.js): Gilt jeweils ab dem Start eines Ablaufs.
+    - Reihenfolge und Dauer: Atmen (1/2/3/5 min) und Erden (1/2 min) tauschbar, einzeln
+      abschaltbar (nie beide). Ankommen bleibt vorn, Halten hinten. Die Punkte oben passen sich an.
+    - Atemrhythmus: Ruhig 4–6 (Standard), Box 4-4-4-4, Tief 4-7-8. Beim Halten steht der Kreis still.
+    - Stimm-Begleitung (js/begleitung.js): Begleitend (Standard), Dezent oder Aus.
+      Mit eigener Aufnahme spricht sie das Ankommen, danach begleitet die Frauenstimme.
 */
 
 import * as ton from "./ton.js";
 import * as stimme from "./stimme.js";
+import * as begleitung from "./begleitung.js";
+import * as einst from "./einstellungen.js";
 
-const PHASEN = [
-  {
-    name: "ankommen",
-    wort: "Ankommen",
-    dauer: 20,
-    satz: "Du musst gerade nichts leisten. Spür, wie deine Füße den Boden berühren.",
-  },
-  {
-    name: "atmen",
-    wort: "Atmen",
-    dauer: 120,
-    satz: "Atme mit dem Kreis. Das Ausatmen darf länger sein als das Einatmen.",
-  },
-  {
-    name: "erden",
-    wort: "Erden",
-    dauer: 60,
-    satz: "Schau dich in Ruhe um und zähl leise mit. Wenn dir nichts einfällt, lass es einfach aus.",
-  },
-  {
-    name: "halten",
-    wort: "Halten",
-    dauer: Infinity,
-    satz: "Bleib hier, so lange du magst. Du kannst jederzeit sanft beenden.",
-  },
-];
+const ANKOMMEN = {
+  name: "ankommen",
+  wort: "Ankommen",
+  dauer: 20,
+  satz: "Du musst gerade nichts leisten. Spür, wie deine Füße den Boden berühren.",
+};
+const ATMEN_SATZ = {
+  ruhig: "Atme mit dem Kreis. Das Ausatmen darf länger sein als das Einatmen.",
+  box: "Atme mit dem Kreis. Beim Halten bleibt er ruhig stehen.",
+  tief: "Atme mit dem Kreis. Halte nur so lange, wie es angenehm ist.",
+};
+const TAKT_TEXTE = {
+  ruhig: "4 Sekunden ein · 6 Sekunden aus",
+  box: "4 ein · 4 halten · 4 aus · 4 halten",
+  tief: "4 ein · 7 halten · 8 aus",
+};
+const ERDEN_PHASE = {
+  name: "erden",
+  wort: "Erden",
+  satz: "Schau dich in Ruhe um und zähl leise mit. Wenn dir nichts einfällt, lass es einfach aus.",
+};
+const HALTEN = {
+  name: "halten",
+  wort: "Halten",
+  dauer: Infinity,
+  satz: "Bleib hier, so lange du magst. Du kannst jederzeit sanft beenden.",
+};
+
+/** Die Phasen dieses Ablaufs, aus dem Koffer zusammengestellt. */
+function bauePhasen() {
+  const a = einst.ablauf();
+  const r = einst.rhythmusName();
+  const mitte = {
+    atmen: { name: "atmen", wort: "Atmen", dauer: a.atmen.minuten * 60, satz: ATMEN_SATZ[r] },
+    erden: { ...ERDEN_PHASE, dauer: a.erden.minuten * 60 },
+  };
+  return [ANKOMMEN, ...a.reihenfolge.filter((n) => a[n].an).map((n) => mitte[n]), HALTEN];
+}
+
+let PHASEN = bauePhasen();
+let TAKT_TEXT = TAKT_TEXTE[einst.rhythmusName()];
 const ABSCHLUSS = { wort: "Abschluss" };
 const RUHE_NACH_STIMME = 3; // Sekunden Stille nach der Aufnahme, bevor das Atmen beginnt
+const HOECHSTENS_LAENGER = 20; // s: so viel darf sich das Ankommen höchstens verlängern (Codex R12 Nr. 1)
 const STIMM_LABEL = {
   eigene: "Deine vertraute Stimme spricht",
   frau: "Eine ruhige Stimme spricht",
   mann: "Eine ruhige Stimme spricht",
 };
-const SCHRITTE = PHASEN.length + 1; // fünf Punkte
-
 const ERDEN = [
   { zahl: "5", text: "Dinge, die du sehen kannst" },
   { zahl: "4", text: "Dinge, die du hören kannst" },
@@ -80,7 +101,8 @@ const ERDEN = [
   { zahl: "2", text: "Dinge, die du riechen kannst" },
   { zahl: "1", text: "Sache, die du schmecken kannst" },
 ];
-const TAKT_TEXT = "4 Sekunden ein · 6 Sekunden aus";
+const ATEM_ANZEIGE = { ein: "Atme ein …", halten: "Halten …", aus: "Atme aus …", pause: "Halten …" };
+const ATEM_VORLESEN = { ein: "Einatmen", halten: "Halten", aus: "Ausatmen", pause: "Halten" };
 
 const $ = (sel) => document.querySelector(sel);
 const wenigerBewegung = matchMedia("(prefers-reduced-motion: reduce)");
@@ -98,6 +120,9 @@ const zustand = {
   phase: -1,
   erdenSchritt: -1,
   atemWort: "",
+  atemTeil: "",       // zuletzt gemeldeter Teil des Atemzugs (für die Begleitung)
+  kette: false,       // spricht die Begleitung das Ankommen (statt js/stimme.js)?
+  ankommenBis: 0,     // längste erlaubte Dauer des Ankommens
   bild: 0,            // requestAnimationFrame-Nummer
   wachSperre: null,
   wachAnfrage: false,
@@ -140,12 +165,14 @@ function sage(wo, text) {
 }
 
 function zeigePunkte(index) {
+  const schritte = PHASEN.length + 1; // mit Abschluss: vier oder fünf Punkte
   document.querySelectorAll("#akut-punkte li").forEach((punkt, i) => {
+    punkt.hidden = i >= schritte;
     punkt.dataset.zustand = i < index ? "fertig" : i === index ? "aktiv" : "offen";
   });
   const wort = index < PHASEN.length ? PHASEN[index].wort : ABSCHLUSS.wort;
   $("#phase-wort").textContent = wort;
-  return `Schritt ${index + 1} von ${SCHRITTE}: ${wort}.`;
+  return `Schritt ${index + 1} von ${schritte}: ${wort}.`;
 }
 
 function zeigePhase(index) {
@@ -153,6 +180,7 @@ function zeigePhase(index) {
   zustand.phase = index;
   zustand.erdenSchritt = -1;
   zustand.atemWort = "";
+  zustand.atemTeil = "";
   const schritt = zeigePunkte(index);
   $("#akut-satz").textContent = phase.satz;
   $("#akut").dataset.phase = phase.name;
@@ -161,6 +189,7 @@ function zeigePhase(index) {
     stimme.stoppe(); // Stimme gehört nur zum Ankommen
     ton.unterStimme(false);
   }
+  begleitung.phase(phase.name, zustand.dauern[index]);
   if (phase.name === "ankommen") {
     $("#atem-wort").textContent = "Du bist da.";
     $("#atem-takt").textContent = "Atme einfach mit, wenn du magst.";
@@ -169,13 +198,10 @@ function zeigePhase(index) {
   }
 }
 
-/** Weiche Kurve 0 → 1 (langsam los, langsam an). */
-const weich = (x) => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(Math.max(x, 0), 1));
-
 function zeigeAtem(t) {
-  // t = Sekunden im 10-s-Zyklus. Einatmen 0–4 s: Kreis wächst, Ausatmen 4–10 s: Kreis wird kleiner.
-  const einatmen = t < ton.EIN;
-  const anteil = einatmen ? weich(t / ton.EIN) : 1 - weich((t - ton.EIN) / (ton.ZYKLUS - ton.EIN));
+  // t = Sekunden im Atemzug. Einatmen: Kreis wächst, Halten: er steht, Ausatmen: er wird kleiner.
+  const teil = ton.atemTeil(t);
+  const anteil = ton.atemAnteil(t);
   const kreis = $("#atem-kreis");
   const phase = PHASEN[zustand.phase]?.name;
   if (wenigerBewegung.matches) {
@@ -187,19 +213,24 @@ function zeigeAtem(t) {
     kreis.style.opacity = "1";
   }
   if (phase === "atmen" || phase === "halten") {
-    const wort = einatmen ? "Atme ein …" : "Atme aus …";
+    const wort = ATEM_ANZEIGE[teil];
     if (wort !== zustand.atemWort) {
       zustand.atemWort = wort;
       $("#atem-wort").textContent = wort;
-      sage("#takt-vorlesen", einatmen ? "Einatmen" : "Ausatmen");
+      sage("#takt-vorlesen", ATEM_VORLESEN[teil]);
     }
+  }
+  if (teil !== zustand.atemTeil) {
+    zustand.atemTeil = teil;
+    begleitung.atem(teil);
   }
 }
 
-function zeigeErden(sekundeInPhase) {
-  const schritt = Math.min(Math.floor(sekundeInPhase / 12), ERDEN.length - 1);
+function zeigeErden(sekundeInPhase, dauer) {
+  const schritt = Math.min(Math.floor(sekundeInPhase / (dauer / ERDEN.length)), ERDEN.length - 1);
   if (schritt === zustand.erdenSchritt) return;
   zustand.erdenSchritt = schritt;
+  begleitung.erden(schritt);
   $("#atem-wort").textContent = ERDEN[schritt].zahl;
   $("#atem-takt").textContent = ERDEN[schritt].text;
   // Ruhige Anzeige: Zahl und Text blenden weich ein, statt hart zu wechseln.
@@ -236,18 +267,26 @@ function bild() {
   if (!zustand.laeuft || zustand.pausiert) return;
   const s = sekundenImAblauf();
   // Spricht die Stimme noch kurz vor Ende des Ankommens, verlängert es sich mit (nie abschneiden).
-  if (s < zustand.dauern[0] && stimme.spricht() && s > zustand.dauern[0] - RUHE_NACH_STIMME) {
-    zustand.dauern[0] = s + RUHE_NACH_STIMME;
+  // Nur solange der Ton wirklich läuft, und höchstens bis ankommenBis: Bleibt der Ton blockiert
+  // oder hängt ein Satz, geht der Ablauf mit dem Text weiter (Codex R12 Nr. 1).
+  const sprichtNoch = stimme.spricht() || (zustand.kette && ton.hoerbar() && begleitung.beschaeftigt());
+  if (s < zustand.dauern[0] && sprichtNoch && s > zustand.dauern[0] - RUHE_NACH_STIMME) {
+    zustand.dauern[0] = Math.min(s + RUHE_NACH_STIMME, zustand.ankommenBis);
   }
   const { index, inPhase } = phaseZu(s);
   if (index !== zustand.phase) zeigePhase(index);
-  if (PHASEN[index].name === "erden") zeigeErden(inPhase);
+  if (zustand.kette && index === 0) {
+    // Label „Eine ruhige Stimme spricht“, solange die Begleitung das Ankommen spricht
+    document.documentElement.dataset.stimme = begleitung.beschaeftigt() && ton.hoerbar() ? "spricht" : "fertig";
+  }
+  if (PHASEN[index].name === "erden") zeigeErden(inPhase, zustand.dauern[index]);
   // Atemkreis folgt dem Ton, wenn er läuft – sonst der Uhr. Solange der Ton läuft, wird die Uhr
   // an ihm ausgerichtet: Fällt er aus, geht der Kreis an derselben Stelle weiter (Codex R9 Nr. 1).
   const tonZeit = ton.zeitImZyklus();
   if (tonZeit !== null) zustand.atemAnker = performance.now() - tonZeit * 1000;
-  const t = tonZeit ?? ((performance.now() - zustand.atemAnker) / 1000) % ton.ZYKLUS;
+  const t = tonZeit ?? ((performance.now() - zustand.atemAnker) / 1000) % ton.zyklus();
   zeigeAtem(t);
+  begleitung.zeit(inPhase);
   zustand.bild = requestAnimationFrame(bild);
 }
 
@@ -269,23 +308,42 @@ function meldeTon(versuch) {
  * @param {"ankommen"|"atmen"} ab  Ab welcher Phase („Noch eine Runde“ beginnt bei Atmen).
  */
 export function starte(ab = "ankommen") {
+  if (ab !== "ankommen") ab = bauePhasen()[1].name; // „Noch eine Runde“: Atmen oder – wenn aus – Erden (Codex R12 Nr. 8)
   zustand.lauf += 1; // vor der Tonmeldung, damit sie zu diesem Ablauf gehört (Codex R10)
   meldeTon(ton.starte()); // weiterhin direkt im Tipp
-  // Die Stimme spricht nur, wenn der Ablauf mit dem Ankommen beginnt und eine Aufnahme da ist.
+  // Der Koffer gilt ab diesem Start: Phasen, Dauer, Rhythmus, Begleitung.
+  PHASEN = bauePhasen();
+  TAKT_TEXT = TAKT_TEXTE[einst.rhythmusName()];
   zustand.dauern = PHASEN.map((p) => p.dauer);
+  zustand.kette = false;
   delete $("#akut").dataset.mitStimme;
-  if (ab === "ankommen") {
+  const stufe = einst.begleitung();
+  const eigene = stimme.wirksam() === "eigene";
+  begleitung.bereiteVor(stimme.wirksam()); // falls die Stimmwahl inzwischen gewechselt hat
+  if (ab === "ankommen" && stufe !== "aus" && eigene) {
+    // Die eigene Aufnahme spricht das Ankommen (js/stimme.js), danach begleitet die Frauenstimme.
+    begleitung.beginne(stufe, { mitAnkommen: false });
     const art = stimme.spieleImAblauf(); // "spielt" | "wartet" | "aus"
     ton.unterStimme(art === "spielt");
     if (art === "spielt") {
       zeigeStimmLabel();
-      zustand.dauern[0] = Math.max(PHASEN[0].dauer, Math.ceil(stimme.dauer()) + RUHE_NACH_STIMME);
+      zustand.dauern[0] = Math.max(ANKOMMEN.dauer, Math.ceil(stimme.dauer()) + RUHE_NACH_STIMME);
       $("#akut").dataset.mitStimme = "ja";
     }
   } else {
     stimme.stoppe();
     ton.unterStimme(false);
+    begleitung.beginne(stufe, { mitAnkommen: ab === "ankommen" });
+    if (ab !== "ankommen") begleitung.schweige(); // „Noch eine Runde“ beginnt ohne Stimme
+    const gesprochen = ab === "ankommen" ? begleitung.ankommenDauer() : 0;
+    if (gesprochen > 0) {
+      zustand.kette = true;
+      zustand.dauern[0] = Math.max(ANKOMMEN.dauer, Math.ceil(gesprochen) + RUHE_NACH_STIMME);
+      $("#stimme-label").textContent = STIMM_LABEL.frau;
+      $("#akut").dataset.mitStimme = "ja";
+    }
   }
+  zustand.ankommenBis = zustand.dauern[0] + HOECHSTENS_LAENGER;
   document.documentElement.dataset.ablauf = "laeuft"; // hält App-Updates zurück (app.js)
   const jetzt = performance.now();
   zustand.laeuft = true;
@@ -312,12 +370,14 @@ function zeigeAbschluss() {
   cancelAnimationFrame(zustand.bild);
   ton.stoppeSanft();
   stimme.stoppe();
+  begleitung.abschluss(); // Begleitend: ein letzter Satz, während der Klang ausklingt
   gibWachSperreFrei();
   sage("#phase-vorlesen", zeigePunkte(PHASEN.length));
   $("#akut").dataset.phase = "abschluss";
   $("#akut-ablauf").hidden = true;
   $("#akut-unten").hidden = true;
   $("#abschluss").hidden = false;
+  $("#abschluss-nochmal").textContent = PHASEN[1].name === "atmen" ? "Noch eine Runde atmen" : "Noch eine Runde";
   $("#abschluss-frage").focus({ preventScroll: true });
 }
 
@@ -352,6 +412,7 @@ export function verlasse() {
   cancelAnimationFrame(zustand.bild);
   ton.stoppeSanft();
   stimme.stoppe();
+  begleitung.stoppe();
   gibWachSperreFrei();
   $("#akut-unten").hidden = true;
   delete document.documentElement.dataset.ablauf;
@@ -365,7 +426,8 @@ export function laeuft() {
 /** Einmal beim Start der App: Knöpfe verbinden, Ton vorbereiten. */
 export function richteEin() {
   ton.bereiteVor();
-  stimme.bereiteVor();
+  stimme.bereiteVor().then(() => begleitung.bereiteVor(stimme.wirksam()));
+  document.addEventListener("ruhepol-stimme-geaendert", () => begleitung.bereiteVor(stimme.wirksam()));
   $("#sanft-beenden").addEventListener("click", zeigeAbschluss);
   $("#abschluss-ruhiger").addEventListener("click", () => {
     location.hash = "#start";
@@ -384,7 +446,7 @@ export function richteEin() {
     }
   });
   // Nach einer Unterbrechung setzt der Klang an der Stelle des Atemkreises wieder an (kein Sprung).
-  ton.folgeUhr(() => ((performance.now() - zustand.atemAnker) / 1000) % ton.ZYKLUS);
+  ton.folgeUhr(() => ((performance.now() - zustand.atemAnker) / 1000) % ton.zyklus());
   // Der Ton meldet, ob er läuft – auch, wenn das System ihn später von selbst wieder freigibt.
   document.addEventListener("ruhepol-ton", (e) => {
     if (zustand.laeuft) document.documentElement.dataset.ton = e.detail ? "an" : "blockiert";

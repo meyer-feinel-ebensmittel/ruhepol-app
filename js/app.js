@@ -27,10 +27,11 @@
 */
 import * as akut from "./akut.js";
 import * as koffer from "./koffer.js";
+import * as kofferWahl from "./koffer-wahl.js";
 import { waermeVor } from "./ton.js";
 
 // Muss zu VERSION in sw.js passen. Hochzählen, wenn sich eine Datei ändert.
-const BUILD = "s5-v6";
+const BUILD = "s6-v4";
 
 const ANSICHTEN = ["start", "akut", "koffer", "einstellungen", "hilfe"];
 const FARBWELTEN = {
@@ -58,7 +59,10 @@ function zeigeAnsicht({ fokus }) {
     name = "start";
   }
   if (name !== "akut") akut.verlasse();
-  if (name !== "koffer") koffer.verlasse(); // laufende Aufnahme beenden, Anhören stoppen
+  if (name !== "koffer") {
+    koffer.verlasse(); // laufende Aufnahme beenden, Anhören stoppen
+    kofferWahl.verlasse(); // Klang-Probe beenden
+  }
 
   for (const el of document.querySelectorAll("[data-ansicht]")) {
     el.hidden = el.dataset.ansicht !== name;
@@ -69,7 +73,10 @@ function zeigeAnsicht({ fokus }) {
   // Für Vorlesen (VoiceOver): nach einem Wechsel die Überschrift ansagen.
   if (fokus) $(`#${name} h1`)?.focus({ preventScroll: true });
 
-  if (name === "koffer") koffer.zeigeSeite();
+  if (name === "koffer") {
+    koffer.zeigeSeite();
+    kofferWahl.zeigeSeite();
+  }
   if (name === "einstellungen") {
     zeigeFarbwahl();
     pruefeSpeicher();
@@ -324,10 +331,14 @@ function beobachteHilfeKnopf() {
 /* ---------------- Start ---------------- */
 
 function start() {
-  $("#version-zeile").textContent = `Ruhepol · Bauschritt 5 · ${BUILD}`;
+  $("#version-zeile").textContent = `Ruhepol · Bauschritt 6 · ${BUILD}`;
 
   akut.richteEin();
   koffer.richteEin();
+  kofferWahl.richteEin();
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") kofferWahl.verlasse(); // Probe nicht im Hintergrund
+  });
   // Nach dem Speichern einer Aufnahme erneut um dauerhaften Speicher bitten.
   document.addEventListener("ruhepol-gespeichert", () => pruefeSpeicher());
   $("#ruhe-knopf").addEventListener("click", ruheKnopfGetippt);

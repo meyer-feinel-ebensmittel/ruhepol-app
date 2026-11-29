@@ -2,7 +2,7 @@
   Ruhepol – Klang im Ablauf (Bauschritt 5; ersetzt den Platzhalter-Ton aus Bauschritt 3)
 
   Was zu hören ist:
-    - ein Naturklang (Regen, Meer oder Wald – voreingestellt Regen, Auswahl folgt in Bauschritt 6),
+    - ein Naturklang (Regen, Meer oder Wald – voreingestellt Regen, Auswahl im Koffer),
       echte Aufnahmen von BigSoundBank (Joseph Sardin, CC0), Nachweis: nachweise/klaenge/,
     - er setzt beim Tipp leise ein (3 s Einblenden) und läuft durch den ganzen Ablauf,
     - er „atmet“ dezent mit dem Kreis: beim Einatmen (4 s) etwas lauter, beim Ausatmen (6 s)
@@ -25,10 +25,45 @@
 
   Vor jedem Abspielen: navigator.audioSession.type = "playback" (Ergebnis iPhone-Test,
   Bauschritt 1: so klingt der Ton auch bei Stummschalter und über den Lautsprecher).
+
+  Bauschritt 6 (Koffer):
+    - Atemrhythmus wählbar (Ruhig 4–6, Box 4-4-4-4, Tief 4-7-8). Beim Halten bleibt die
+      Lautstärke stehen, wie der Kreis. Der Rhythmus gilt ab dem Start eines Ablaufs.
+    - Klangwahl und Lautstärke (−6 … +6 dB um den Grundwert 0,4) aus js/einstellungen.js.
+    - Probe im Koffer: der gewählte Klang 8 s, weich ein- und ausgeblendet.
+    - Begleitsätze (js/begleitung.js) laufen über denselben Ton-Kontext, aber an Klang und
+      Ausblenden vorbei: So spielen sie auf dem iPhone auch mitten im Ablauf, ohne neuen Tipp,
+      setzen weich ein, und der Abschluss-Satz klingt noch, während der Klang ausklingt.
 */
 
-export const ZYKLUS = 10; // Sekunden: 4 ein + 6 aus
-export const EIN = 4;
+import * as einst from "./einstellungen.js";
+
+/** Aktueller Atemrhythmus in Sekunden (ein, halten, aus, halten) – gesetzt bei jedem Start. */
+let muster = einst.rhythmus();
+const laenge = (m) => m.ein + m.halten + m.aus + m.pause;
+
+/** Länge eines Atemzugs in Sekunden. */
+export function zyklus() {
+  return laenge(muster);
+}
+
+/** Welcher Teil des Atemzugs ist bei t Sekunden? "ein" | "halten" | "aus" | "pause". */
+export function atemTeil(t, m = muster) {
+  if (t < m.ein) return "ein";
+  if (t < m.ein + m.halten) return "halten";
+  if (t < m.ein + m.halten + m.aus) return "aus";
+  return "pause";
+}
+
+/** Wie weit ist der Atem geöffnet (0 … 1)? Weich beim Ein- und Ausatmen, ruhig beim Halten. */
+export function atemAnteil(t, m = muster) {
+  const weich = (x) => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(Math.max(x, 0), 1));
+  const teil = atemTeil(t, m);
+  if (teil === "ein") return weich(t / m.ein);
+  if (teil === "halten") return 1;
+  if (teil === "aus") return 1 - weich((t - m.ein - m.halten) / m.aus);
+  return 0;
+}
 
 /** Mitgelieferte Klänge (Ausschnitte von 94 s, MP3). */
 export const KLAENGE = {
@@ -37,12 +72,19 @@ export const KLAENGE = {
   wald: { datei: "./klaenge/wald.mp3" },
 };
 const STANDARD = "regen";
-const SCHLUESSEL = "ruhepol-klang"; // die Wahl im Koffer folgt in Bauschritt 6
+const SCHLUESSEL = "ruhepol-klang"; // die Wahl im Koffer (js/koffer-wahl.js)
 
 const ZIEL_PEGEL = 10 ** (-30 / 20); // −30 dBFS im Mittel
 const SPITZE = 0.9;
-const LAUT = 0.4;           // Grundlautstärke nach dem Angleichen (s5-v6: von 0,7 gesenkt, iPhone-Test)
+const GRUND = 0.4;          // Grundlautstärke nach dem Angleichen (s5-v6: von 0,7 gesenkt, iPhone-Test)
 const UNTER_STIMME = 0.25;  // Anteil, solange die Stimme spricht (s5-v6: von 0,35 gesenkt)
+const PROBE_DAUER = 8;      // s, Probe im Koffer
+const SATZ_BLENDE = 0.06;   // s, weicher Einsatz eines Begleitsatzes
+
+/** Lautstärke des Klangs aus dem Koffer: Grundwert ± 6 dB. */
+function laut() {
+  return GRUND * 10 ** (einst.lautstaerke() / 20);
+}
 const ATEM_TIEFE = 0.25;    // so viel leiser am Ende des Ausatmens
 const EINBLENDEN = 3;       // s
 const AUSKLINGEN = 5;       // s
@@ -71,14 +113,13 @@ const k = {
   unterStimme: false,
   laden: null,
   dekoder: null,     // stiller Rechen-Kontext zum Lesen der Datei
-  atemDaten: null,
+  atemDaten: null,   // Steuersignal zum aktuellen Rhythmus
+  atemFuer: null,    // für welchen Rhythmus atemDaten gebaut ist
+  geladen: null,     // welcher Klang in k.schleife liegt
+  neuLaden: false,   // Klang wurde während eines Ablaufs gewechselt: danach neu lesen
+  probe: null,       // { quelle, gain } – Probe im Koffer
+  saetze: new Set(), // gerade klingende Begleitsätze
 };
-
-/** Hüllkurve: 0 → 1 in 4 s (weich), 1 → 0 in 6 s (weich). */
-function huelle(t) {
-  if (t < EIN) return 0.5 - 0.5 * Math.cos((Math.PI * t) / EIN);
-  return 0.5 + 0.5 * Math.cos((Math.PI * (t - EIN)) / (ZYKLUS - EIN));
-}
 
 /**
  * Audio-Sitzung setzen: "playback" zum Abspielen (Lautsprecher, auch bei Stummschalter),
@@ -126,12 +167,15 @@ function kontext() {
   return c;
 }
 
-/** Steuersignal für den Atem: 10 s, ATEM_TIEFE × Hüllkurve. Niedrige Rate genügt. */
+/** Steuersignal für den Atem: ein Atemzug lang, ATEM_TIEFE × Öffnung. Niedrige Rate genügt. */
 function atemPuffer() {
+  if (k.atemDaten && k.atemFuer === muster) return k.atemDaten;
   const rate = 8000;
-  const b = k.ctx.createBuffer(1, rate * ZYKLUS, rate);
+  const b = k.ctx.createBuffer(1, Math.round(rate * zyklus()), rate);
   const d = b.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = ATEM_TIEFE * huelle(i / rate);
+  for (let i = 0; i < d.length; i++) d[i] = ATEM_TIEFE * atemAnteil(i / rate);
+  k.atemDaten = b;
+  k.atemFuer = muster;
   return b;
 }
 
@@ -195,22 +239,61 @@ function baueSchleife(b) {
 export function bereiteVor() {
   if (k.laden || !dekoder()) return k.laden;
   const art = gewaehlterKlang();
-  k.laden = fetch(KLAENGE[art].datei)
+  const laden = fetch(KLAENGE[art].datei)
     .then((antwort) => {
       if (!antwort.ok) throw new Error(`Klang ${art}: ${antwort.status}`);
       return antwort.arrayBuffer();
     })
     .then(dekodiere)
     .then((roh) => {
+      if (k.laden !== laden) return false; // inzwischen anderer Klang gewählt
       k.schleife = baueSchleife(roh);
+      k.geladen = art;
       if (k.laeuft && k.ctx) starteKlang(); // Tipp kam vor dem Lesen: jetzt sanft einsetzen
       return true;
     })
     .catch(() => {
-      k.laden = null; // beim nächsten Start neu versuchen; der Ablauf läuft ohne Klang weiter
+      if (k.laden === laden) k.laden = null; // beim nächsten Start neu versuchen; ohne Klang weiter
       return false;
     });
-  return k.laden;
+  k.laden = laden;
+  return laden;
+}
+
+/**
+ * Im Koffer einen anderen Klang gewählt: merken und neu lesen. Läuft gerade ein Ablauf
+ * (in einem anderen Fenster), gilt der neue Klang ab dem nächsten.
+ * Ergebnis: false, wenn das Gerät die Wahl nicht speichern lässt.
+ */
+export function waehleKlang(art) {
+  if (!Object.hasOwn(KLAENGE, art)) return false;
+  try {
+    localStorage.setItem(SCHLUESSEL, art);
+  } catch {
+    return false;
+  }
+  if (k.geladen === art && k.schleife) return true;
+  if (k.laeuft) {
+    k.neuLaden = true;
+    return true;
+  }
+  stoppeProbe();
+  k.schleife = null;
+  k.geladen = null;
+  k.laden = null;
+  bereiteVor();
+  return true;
+}
+
+/** Liest eine kurze Tondatei (Begleitsatz) zu einem abspielbaren Puffer. */
+export function lesePuffer(datei) {
+  if (!dekoder()) return Promise.reject(new Error("kein Web Audio"));
+  return fetch(datei)
+    .then((antwort) => {
+      if (!antwort.ok) throw new Error(`${datei}: ${antwort.status}`);
+      return antwort.arrayBuffer();
+    })
+    .then(dekodiere);
 }
 
 /* ---------------- Lautstärke ---------------- */
@@ -271,11 +354,12 @@ function starteAtem(phase = 0) {
     // schon angehalten
   }
   const q = k.ctx.createBufferSource();
-  q.buffer = (k.atemDaten ??= atemPuffer());
+  q.buffer = atemPuffer();
   q.loop = true;
   q.connect(k.atemGain.gain);
   const t = k.ctx.currentTime;
-  const p = ((phase % ZYKLUS) + ZYKLUS) % ZYKLUS;
+  const z = zyklus();
+  const p = ((phase % z) + z) % z;
   k.anker = t - p;
   q.start(t, p);
   k.atemQuelle = q;
@@ -331,11 +415,25 @@ function halteAn() {
   }
   k.quelle = null;
   k.atemQuelle = null;
+  if (k.neuLaden) {
+    // Im Koffer wurde während des Ablaufs ein anderer Klang gewählt: jetzt neu lesen.
+    k.neuLaden = false;
+    k.schleife = null;
+    k.geladen = null;
+    k.laden = null;
+    bereiteVor();
+  }
   if (k.ctx) {
     setze(k.klangGain.gain, 0);
     setze(k.master.gain, 0);
-    k.ctx.suspend().catch(() => {});
+    ruheWennStill();
   }
+}
+
+/** Kontext ruhen lassen – aber erst, wenn kein Begleitsatz und keine Probe mehr klingt. */
+function ruheWennStill() {
+  if (!k.ctx || k.laeuft || k.probe || k.saetze.size) return;
+  k.ctx.suspend().catch(() => {});
 }
 
 function laeuftWirklich() {
@@ -355,7 +453,7 @@ function blendeWiederEin(nr) {
   if (document.visibilityState === "hidden" || !laeuftWirklich()) return false;
   k.pausiert = false;
   starteAtem(k.uhr?.() ?? 0);
-  gleite(k.master.gain, LAUT, WIEDER_EIN);
+  gleite(k.master.gain, laut(), WIEDER_EIN);
   meldeZustand();
   return true;
 }
@@ -399,28 +497,200 @@ export function folgeUhr(stelle) {
  */
 export function starte() {
   setzeSitzung();
+  // Der Rhythmus gilt für diesen Ablauf – auch für den Kreis, wenn es keinen Ton gibt.
+  const neu = einst.rhythmus();
+  const anderer = laenge(neu) !== zyklus() || neu.ein !== muster.ein || neu.halten !== muster.halten;
+  muster = neu;
   if (!kontext()) return Promise.resolve(false); // beim ersten Tipp entsteht der Kontext – im Tipp
   const freigabe = k.ctx.resume();
+  stoppeProbe();
   bereiteVor();
   k.nr += 1;
   k.pausiert = false;
   if (k.ausklingend) {
     k.ausklingend = false; // „Noch eine Runde“: Quellen laufen weiter, nur wieder lauter
     stoppeWecker();
+    if (anderer) starteAtem(0); // im Koffer inzwischen ein anderer Rhythmus
   }
   if (!k.laeuft) {
     k.laeuft = true;
     starteAtem(0);
     starteKlang();
   }
-  gleite(k.master.gain, LAUT, EINBLENDEN);
+  gleite(k.master.gain, laut(), EINBLENDEN);
   return Promise.resolve(freigabe).then(laeuftWirklich, () => false);
 }
 
-/** Wo im Atemzyklus steht der Ton gerade? (Sekunden 0–10) – null, wenn er nicht läuft. */
+/** Wo im Atemzug steht der Ton gerade? (Sekunden 0 … zyklus) – null, wenn er nicht läuft. */
 export function zeitImZyklus() {
   if (!k.laeuft || k.pausiert || !laeuftWirklich()) return null;
-  return (((k.ctx.currentTime - k.anker) % ZYKLUS) + ZYKLUS) % ZYKLUS;
+  const z = zyklus();
+  return (((k.ctx.currentTime - k.anker) % z) + z) % z;
+}
+
+/** Läuft der Ton-Kontext gerade hörbar? (Begleitsätze spielen nur dann.) */
+export function hoerbar() {
+  return laeuftWirklich() && !k.pausiert;
+}
+
+/* ---------------- Begleitsätze (js/begleitung.js) ---------------- */
+
+/**
+ * Spielt einen Begleitsatz – weich eingesetzt, an Klang und Ausblenden vorbei.
+ * Ergebnis: Versprechen, das beim Ende erfüllt wird (true = zu Ende gespielt, false = abgebrochen).
+ */
+export function spieleSatz(puffer) {
+  if (!k.ctx || !laeuftWirklich()) return Promise.resolve(false);
+  const c = k.ctx;
+  const q = c.createBufferSource();
+  const g = c.createGain();
+  q.buffer = puffer;
+  q.connect(g).connect(c.destination);
+  const t = c.currentTime;
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(1, t + SATZ_BLENDE);
+  const eintrag = { q, g, abgebrochen: false, ende: null };
+  k.saetze.add(eintrag);
+  return new Promise((fertig) => {
+    eintrag.ende = () => {
+      if (!k.saetze.delete(eintrag)) return; // schon abgeschlossen
+      q.onended = null;
+      q.disconnect();
+      g.disconnect();
+      fertig(!eintrag.abgebrochen);
+      ruheWennStill();
+    };
+    q.onended = eintrag.ende;
+    q.start(t);
+  });
+}
+
+/**
+ * Alle Begleitsätze sofort beenden und abschließen – vor dem Anhalten des Tonkontexts.
+ * Bei angehaltener Tonuhr käme `onended` sonst erst beim nächsten Start (Codex R13 Nr. 2).
+ */
+function beendeSaetzeSofort() {
+  for (const e of [...k.saetze]) {
+    e.abgebrochen = true;
+    try {
+      e.q.stop();
+    } catch {
+      // schon beendet
+    }
+    e.ende();
+  }
+}
+
+/** Alle Begleitsätze leise beenden (Ablauf verlassen, Phase gewechselt). */
+export function stoppeSaetze() {
+  if (!k.ctx) return;
+  if (!laeuftWirklich()) {
+    // Steht die Tonuhr, käme eine geplante Ausblende erst beim nächsten Start (Codex R15 Nr. 1).
+    beendeSaetzeSofort();
+    return;
+  }
+  const t = k.ctx.currentTime;
+  for (const e of k.saetze) {
+    e.abgebrochen = true;
+    try {
+      e.g.gain.cancelScheduledValues(t);
+      e.g.gain.setValueAtTime(e.g.gain.value, t);
+      e.g.gain.linearRampToValueAtTime(0, t + 0.25);
+      e.q.stop(t + 0.3);
+    } catch {
+      // schon beendet
+    }
+  }
+}
+
+/* ---------------- Koffer: Probe und Lautstärke ---------------- */
+
+/**
+ * Probe im Koffer: der gewählte Klang 8 s, weich ein- und ausgeblendet, in der eingestellten
+ * Lautstärke. Muss im Tipp aufgerufen werden (iOS). Während eines Ablaufs keine Probe.
+ * Ergebnis: true = Probe klingt, false = nicht möglich.
+ */
+export async function probe() {
+  setzeSitzung();
+  if (k.laeuft && k.ausklingend) halteAn(); // Ablauf gerade verlassen: Ausklingen nicht abwarten
+  if (k.laeuft || !kontext()) return false;
+  const freigabe = k.ctx.resume(); // im Tipp
+  stoppeProbe();
+  const nr = ++k.nr;
+  await bereiteVor();
+  try {
+    await freigabe;
+  } catch {
+    return false;
+  }
+  if (nr !== k.nr || k.laeuft || !k.schleife || !laeuftWirklich()) {
+    ruheWennStill();
+    return false;
+  }
+  const c = k.ctx;
+  const q = c.createBufferSource();
+  const g = c.createGain();
+  q.buffer = k.schleife.puffer;
+  q.loop = true;
+  q.loopStart = k.schleife.von;
+  q.loopEnd = k.schleife.bis;
+  q.connect(g).connect(c.destination);
+  const t = c.currentTime;
+  const ziel = k.angleich * laut();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(ziel, t + 1);
+  g.gain.setValueAtTime(ziel, t + PROBE_DAUER - 1.5);
+  g.gain.linearRampToValueAtTime(0, t + PROBE_DAUER);
+  const eintrag = { q, g, bis: t + PROBE_DAUER };
+  k.probe = eintrag;
+  q.onended = () => {
+    q.disconnect();
+    g.disconnect();
+    if (k.probe === eintrag) {
+      k.probe = null;
+      document.dispatchEvent(new CustomEvent("ruhepol-probe-ende"));
+      ruheWennStill();
+    }
+  };
+  q.start(t, k.schleife.von + 20); // nicht ganz vom Anfang: dort liegt die Überblendung
+  q.stop(t + PROBE_DAUER + 0.05);
+  return true;
+}
+
+/** Probe sofort (weich) beenden. */
+export function stoppeProbe() {
+  const p = k.probe;
+  if (!p || !k.ctx) return;
+  k.probe = null;
+  const t = k.ctx.currentTime;
+  try {
+    p.g.gain.cancelScheduledValues(t);
+    p.g.gain.setValueAtTime(p.g.gain.value, t);
+    p.g.gain.linearRampToValueAtTime(0, t + 0.3);
+    p.q.stop(t + 0.35);
+  } catch {
+    // schon beendet
+  }
+  document.dispatchEvent(new CustomEvent("ruhepol-probe-ende"));
+}
+
+/** Klingt gerade eine Probe? */
+export function probeLaeuft() {
+  return Boolean(k.probe);
+}
+
+/** Lautstärke im Koffer geändert: eine laufende Probe folgt sofort (weich). */
+export function lautstaerkeGeaendert() {
+  const p = k.probe;
+  if (!p || !k.ctx) return;
+  const t = k.ctx.currentTime;
+  if (t > p.bis - 1.6) return; // blendet schon aus
+  const ziel = k.angleich * laut();
+  p.g.gain.cancelScheduledValues(t);
+  p.g.gain.setValueAtTime(p.g.gain.value, t);
+  p.g.gain.linearRampToValueAtTime(ziel, t + 0.3);
+  p.g.gain.setValueAtTime(ziel, p.bis - 1.5);
+  p.g.gain.linearRampToValueAtTime(0, p.bis);
 }
 
 /** Solange die Stimme spricht, ist der Klang leiser. */
@@ -448,10 +718,16 @@ export function stoppeSanft() {
 
 /** App im Hintergrund: Ton anhalten. Klingt er gerade aus, ganz beenden (Codex R8 Nr. 4). */
 export function pausiere() {
+  if (k.ctx && !k.laeuft && k.saetze.size) {
+    beendeSaetzeSofort(); // Abschluss-Satz nach dem Ausklingen: im Hintergrund nicht weitersprechen
+    k.ctx.suspend().catch(() => {});
+  }
   if (!k.ctx || !k.laeuft) return;
   k.nr += 1;
   if (k.ausklingend) {
     halteAn();
+    beendeSaetzeSofort(); // auch der Abschluss-Satz verstummt im Hintergrund
+    k.ctx.suspend().catch(() => {});
     return;
   }
   k.pausiert = true;

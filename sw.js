@@ -19,7 +19,7 @@
 
 // Präfix schützt Ablagen anderer Seiten derselben Adresse (z. B. des Technik-Tests).
 const PRAEFIX = "ruhepol-";
-const VERSION = `${PRAEFIX}s5-v6`;
+const VERSION = `${PRAEFIX}s6-v4`;
 // Liegt erst in der Ablage, wenn alle Dateien drin sind – die App liest daran „startklar“ ab.
 const MARKE = "./offline-bereit";
 const DATEIEN = [
@@ -32,6 +32,9 @@ const DATEIEN = [
   "./js/ton.js",
   "./js/stimme.js",
   "./js/koffer.js",
+  "./js/koffer-wahl.js", // Bauschritt 6
+  "./js/einstellungen.js",
+  "./js/begleitung.js",
   "./stimmen/ankommen-frau.wav", // mitgelieferte Stimmen (Bauschritt 4)
   "./stimmen/ankommen-mann.wav",
   "./klaenge/regen.mp3", // Naturklänge (Bauschritt 5), je 94 s
@@ -42,6 +45,15 @@ const DATEIEN = [
   "./icon-180.png",
   "./icon-512.png",
 ];
+// Begleitsätze (Bauschritt 6): je Stimme 24 kurze Dateien, Liste wie in js/begleitung.js
+const SAETZE = ["K1", "K2", "K3", "K4", "A0", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8",
+  "E1", "E2", "E3", "E4", "E5", "E6", "E7", "H1", "H2", "H3", "S1"];
+const AUS_ANKOMMEN = ["K1", "K2", "A0"];
+for (const art of ["frau", "mann"]) {
+  for (const nr of SAETZE) {
+    DATEIEN.push(`./stimmen/begleitung/${art}/${nr}.${AUS_ANKOMMEN.includes(nr) ? "wav" : "mp3"}`);
+  }
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

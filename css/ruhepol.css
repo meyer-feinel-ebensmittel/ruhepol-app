@@ -777,6 +777,159 @@ ul.zeilen { list-style: none; margin: 0; padding: 0; }
 .fusszeile.nachweis { padding-top: 32px; line-height: 1.6; }
 .fusszeile.nachweis + .fusszeile { margin-top: 0; padding-top: 8px; }
 
+/* ================= Bauschritt 6: Der Koffer ================= */
+
+.punkte li[hidden] { display: none; } /* ohne Atmen oder Erden: vier Punkte */
+
+.abschnitt > .stimm-hinweis { margin-top: 12px; }
+
+/* Klang: Lautstärke mit Regler und „−“/„+“ (kein Ziehen nötig) */
+.laut-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 18px;
+}
+.laut-titel { font-size: 15px; font-weight: 600; }
+.laut-wert { font-size: 13.5px; color: var(--zweit); font-weight: 600; }
+.laut-zeile { display: flex; align-items: center; gap: 12px; }
+.rund-knopf {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px; height: 48px;
+  border-radius: 50%;
+  border: 1px solid var(--rand-stark);
+  background: transparent;
+  color: var(--text);
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.rund-knopf:active { background: var(--flaeche); }
+.rund-knopf:disabled { opacity: .35; cursor: default; }
+.rund-knopf svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.laut-regler {
+  flex: 1;
+  min-width: 0;
+  height: 44px;                  /* große Tippfläche */
+  margin: 0;
+  accent-color: var(--akzent);
+  background: transparent;
+  touch-action: manipulation;
+}
+.probe-knopf { margin-top: 8px; }
+.probe-knopf[data-spielt="ja"] { border-color: var(--akzent); color: var(--akzent-schrift); }
+
+/* Ablauf & Dauer: ruhige Liste, Reihenfolge per Knopf */
+.ablauf-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--linie);
+}
+.ablauf-liste > li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 4px;
+  border-bottom: 1px solid var(--linie);
+}
+.ablauf-fest .zeile-titel { color: var(--gedaempft); }
+.ablauf-teil { gap: 12px !important; }
+.ablauf-kopf { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ablauf-teil[data-an="nein"] .zeile-titel { color: var(--gedaempft); }
+
+/* Schalter „im Ablauf“: echte Checkbox, 44 px Tippfläche */
+.schalter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 4px 0 12px;
+  font-size: 14px;
+  color: var(--gedaempft);
+  cursor: pointer;
+}
+.schalter input {
+  appearance: none;
+  -webkit-appearance: none;
+  order: 2;
+  flex: none;
+  width: 52px; height: 32px;
+  margin: 0;
+  border-radius: 16px;
+  border: 1px solid var(--rand-stark);
+  background: var(--flaeche);
+  position: relative;
+  cursor: pointer;
+  transition: background-color .2s ease;
+}
+.schalter input::after {
+  content: "";
+  position: absolute;
+  top: 3px; left: 3px;
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  background: var(--gedaempft);
+  transition: transform .2s ease;
+}
+.schalter input:checked { background: var(--akzent); border-color: var(--akzent); }
+.schalter input:checked::after { transform: translateX(20px); background: var(--auf-akzent); }
+.schalter input:disabled { opacity: .55; cursor: default; }
+.schalter input:focus-visible { outline: 2px solid var(--fokus); outline-offset: 3px; }
+
+/* Dauer: kleine Auswahl-Pills, je mindestens 44 px */
+.dauer-wahl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.dauer-wahl label { position: relative; cursor: pointer; }
+.dauer-wahl input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.dauer-wahl span {
+  display: grid;
+  place-items: center;
+  min-width: 64px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 22px;
+  border: 1px solid var(--rand-stark);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.dauer-wahl input:checked + span { background: var(--akzent); border-color: var(--akzent); color: var(--auf-akzent); }
+.dauer-wahl input:focus-visible + span { outline: 2px solid var(--fokus); outline-offset: 2px; }
+.dauer-wahl input:disabled + span { opacity: .4; cursor: default; }
+
+.ablauf-tausch { align-items: center; padding: 10px 4px !important; }
+.tausch-knopf { gap: 10px; min-height: 48px; font-size: 15px; max-width: 280px; }
+.tausch-knopf svg {
+  width: 20px; height: 20px; flex: none;
+  fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+}
+
+/* Grundeinstellung: ruhiger Textknopf, Rückfrage darunter */
+.zuruecksetzen { margin-top: 36px; }
+.text-knopf {
+  display: block;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14.5px;
+  color: var(--gedaempft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.zuruecksetzen .flaeche { display: flex; flex-direction: column; gap: 6px; }
+
 /* ---------- Weniger Bewegung, wenn im iPhone eingestellt ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -784,3 +937,5 @@ ul.zeilen { list-style: none; margin: 0; padding: 0; }
     transition-duration: .01ms !important;
   }
 }
+
+.kein-umbruch { white-space: nowrap; }
