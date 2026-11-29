@@ -8,9 +8,15 @@
   die Begleitsätze danach spricht die Frauenstimme (Entscheidung Marco, 29.11.2026).
 
   Stufen (Koffer):
-    begleitend  Ankommen K1–K4 · Atmen A0, „Ein/Aus“ für 3 Atemzüge, dann etwa alle 40 s ein Satz
+    begleitend  Ankommen K1–K4 · Atmen: Rhythmus-Ansage R1–R3, Atemworte mit Sekunden (T1–T6) für
+                3 Atemzüge, dann etwa alle 40 s ein Satz
                 · Erden E1 und je Zahl ein Hinweis · Halten H1, danach etwa alle 2 min · Abschluss S1
-    dezent      Ankommen K1 · Atmen A0, „Ein/Aus“ für 2 Atemzüge, A3 in der Mitte · Erden E1 · Halten H1
+    dezent      Ankommen K1 · Atmen: R1–R3, Atemworte mit Sekunden für 2 Atemzüge, A3 in der Mitte
+                · Erden E1 · Halten H1
+
+  Rhythmus-Ansage und Atemworte mit Sekunden: Wunsch aus dem iPhone-Test, Sätze freigegeben von
+  Marco am 29.11.2026. Die Ansage ersetzt A0 („Atme einfach mit …“), die Atemworte ersetzen
+  „Ein …“, „Aus …“ und „Halten …“ (A1, A2, A4).
     aus         keine Stimme (auch keine eigene Aufnahme)
 
   Regeln:
@@ -25,9 +31,9 @@
 import * as ton from "./ton.js";
 import * as einst from "./einstellungen.js";
 
-const NUMMERN = ["K1", "K2", "K3", "K4", "A0", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8",
-  "E1", "E2", "E3", "E4", "E5", "E6", "E7", "H1", "H2", "H3", "S1"];
-const AUS_ANKOMMEN = new Set(["K1", "K2", "A0"]); // aus den Ankommen-Aufnahmen geschnitten (WAV)
+const NUMMERN = ["K1", "K2", "K3", "K4", "R1", "R2", "R3", "T1", "T2", "T3", "T4", "T5", "T6",
+  "A3", "A5", "A6", "A7", "A8", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "H1", "H2", "H3", "S1"];
+const AUS_ANKOMMEN = new Set(["K1", "K2"]); // aus den Ankommen-Aufnahmen geschnitten (WAV)
 
 /** Pfad einer Satzdatei (auch für die Offline-Kopie in sw.js). */
 export function datei(art, nr) {
@@ -42,7 +48,13 @@ const ATEM_ZUEGE = { begleitend: 3, dezent: 2 };
 const ATMEN_SAETZE = ["A3", "A5", "A6", "A7", "A8"]; // A8 („Du machst das gut“) nur einmal, zuletzt
 const ATMEN_ABSTAND = 40;
 const HALTEN_ABSTAND = 120;
-const ATEM_WORT = { ein: "A1", aus: "A2", halten: "A4", pause: "A4" };
+// Rhythmus-Ansage und Atemworte mit Sekunden je Rhythmus (Ruhig 4–6, Box 4-4-4-4, 4-7-8)
+const ANSAGE = { ruhig: "R1", box: "R2", tief: "R3" };
+const ATEM_WORTE = {
+  ruhig: { ein: "T1", aus: "T2" },
+  box: { ein: "T1", halten: "T5", aus: "T3", pause: "T5" },
+  tief: { ein: "T1", halten: "T6", aus: "T4" },
+};
 
 const b = {
   art: null,          // "frau" | "mann": wessen Sätze geladen sind
@@ -64,6 +76,7 @@ const b = {
   mitAnkommen: true,
   schluss: false,     // spricht gerade der Abschluss-Satz S1?
   saetze: [],         // Zwischensätze beim Atmen für diesen Ablauf
+  rhythmus: "ruhig",  // Atemrhythmus dieses Ablaufs
 };
 
 /** Wessen Sätze? Männerstimme nur, wenn sie gewählt ist – sonst Lana. */
@@ -123,7 +136,8 @@ export function beginne(stufe, { mitAnkommen }) {
   b.mitAnkommen = mitAnkommen;
   // Box atmet gleich lang ein und aus: dort kein „Ausatmen länger werden lassen“ (A3), damit die
   // Stimme dem Kreis nicht widerspricht (Codex R15 Nr. 2). Dezent spricht dann A5 statt A3.
-  const box = einst.rhythmusName() === "box";
+  b.rhythmus = einst.rhythmusName();
+  const box = b.rhythmus === "box";
   b.saetze = b.stufe === "dezent" ? [box ? "A5" : "A3"] : ATMEN_SAETZE.filter((nr) => !(box && nr === "A3"));
 }
 
@@ -151,7 +165,7 @@ export function phase(name, dauer) {
     b.schlange = ankommenSaetze();
     b.frei = VORLAUF;
   } else if (name === "atmen") {
-    b.schlange = ["A0"];
+    b.schlange = [ANSAGE[b.rhythmus] ?? "R1"];
     if (b.stufe === "dezent") b.naechsterAb = dauer / 2;
   } else if (name === "halten") {
     b.schlange = ["H1"];
@@ -172,20 +186,23 @@ export function atem(teil) {
   if (!b.aktiv || b.phase !== "atmen") return;
   const anzahl = ATEM_ZUEGE[b.stufe] ?? 0;
   if (b.zuege < 0) {
-    // Atemworte beginnen mit dem ersten Einatmen nach A0
+    // Atemworte beginnen mit dem ersten Einatmen nach der Rhythmus-Ansage
     if (teil !== "ein" || b.spricht || b.schlange.length) return;
     b.zuege = 0;
   }
   if (b.atemFertig !== null) return;
   if (teil === "ein") {
-    if (b.zuege >= anzahl) {
+    // Fertig nach der Zahl der Atemzüge – oder wenn kein ganzer Atemzug mehr in die Phase passt
+    // (z. B. eine Minute 4-7-8: kein angeschnittenes „Ein …“ kurz vor dem Wechsel, Codex R16 Nr. 1).
+    if (b.zuege >= anzahl || b.letzteZeit + ton.zyklus() > b.dauer) {
       b.atemFertig = b.letzteZeit;
       if (b.stufe === "begleitend") b.naechsterAb = b.letzteZeit + STILLE - 5;
       return;
     }
     b.zuege += 1;
   }
-  if (!b.spricht) sprich(ATEM_WORT[teil], 0);
+  const wort = ATEM_WORTE[b.rhythmus]?.[teil];
+  if (wort && !b.spricht) sprich(wort, 0);
 }
 
 /** Erden: Schritt 0 … 4 (sehen, hören, spüren, riechen, schmecken). */
@@ -253,7 +270,7 @@ function sprich(nr, dannStille) {
     if (!b.schlange.length) ton.unterStimme(false);
   });
 }
-const ATEM_WORT_NR = new Set(Object.values(ATEM_WORT));
+const ATEM_WORT_NR = new Set(["T1", "T2", "T3", "T4", "T5", "T6"]);
 
 /** Abschluss: ein letzter Satz (nur Begleitend). */
 export function abschluss() {

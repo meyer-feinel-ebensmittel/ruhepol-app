@@ -31,7 +31,7 @@ import * as kofferWahl from "./koffer-wahl.js";
 import { waermeVor } from "./ton.js";
 
 // Muss zu VERSION in sw.js passen. Hochzählen, wenn sich eine Datei ändert.
-const BUILD = "s6-v4";
+const BUILD = "s6-v6";
 
 const ANSICHTEN = ["start", "akut", "koffer", "einstellungen", "hilfe"];
 const FARBWELTEN = {

@@ -19,7 +19,7 @@
 
 // Präfix schützt Ablagen anderer Seiten derselben Adresse (z. B. des Technik-Tests).
 const PRAEFIX = "ruhepol-";
-const VERSION = `${PRAEFIX}s6-v4`;
+const VERSION = `${PRAEFIX}s6-v6`;
 // Liegt erst in der Ablage, wenn alle Dateien drin sind – die App liest daran „startklar“ ab.
 const MARKE = "./offline-bereit";
 const DATEIEN = [
@@ -45,10 +45,10 @@ const DATEIEN = [
   "./icon-180.png",
   "./icon-512.png",
 ];
-// Begleitsätze (Bauschritt 6): je Stimme 24 kurze Dateien, Liste wie in js/begleitung.js
-const SAETZE = ["K1", "K2", "K3", "K4", "A0", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8",
-  "E1", "E2", "E3", "E4", "E5", "E6", "E7", "H1", "H2", "H3", "S1"];
-const AUS_ANKOMMEN = ["K1", "K2", "A0"];
+// Begleitsätze (Bauschritt 6): je Stimme 29 kurze Dateien, Liste wie in js/begleitung.js
+const SAETZE = ["K1", "K2", "K3", "K4", "R1", "R2", "R3", "T1", "T2", "T3", "T4", "T5", "T6",
+  "A3", "A5", "A6", "A7", "A8", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "H1", "H2", "H3", "S1"];
+const AUS_ANKOMMEN = ["K1", "K2"];
 for (const art of ["frau", "mann"]) {
   for (const nr of SAETZE) {
     DATEIEN.push(`./stimmen/begleitung/${art}/${nr}.${AUS_ANKOMMEN.includes(nr) ? "wav" : "mp3"}`);
