@@ -764,6 +764,19 @@ ul.zeilen { list-style: none; margin: 0; padding: 0; }
 }
 .stimm-unterlabel { margin: 10px 0 -4px; }
 
+/* ================= Bauschritt 5: Klang und ruhige Erdung ================= */
+
+/* Erden: Zahl und Text blenden weich ein, statt hart zu wechseln */
+.sanft-ein { animation: sanft-ein 1.2s ease-out; }
+@keyframes sanft-ein {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* Einstellungen: Herkunft der Klänge und Stimmen, direkt über der Versionszeile */
+.fusszeile.nachweis { padding-top: 32px; line-height: 1.6; }
+.fusszeile.nachweis + .fusszeile { margin-top: 0; padding-top: 8px; }
+
 /* ---------- Weniger Bewegung, wenn im iPhone eingestellt ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
