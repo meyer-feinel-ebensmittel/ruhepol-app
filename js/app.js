@@ -29,7 +29,7 @@ import * as akut from "./akut.js";
 import * as koffer from "./koffer.js";
 
 // Muss zu VERSION in sw.js passen. Hochzählen, wenn sich eine Datei ändert.
-const BUILD = "s4-v4";
+const BUILD = "s4-v5";
 
 const ANSICHTEN = ["start", "akut", "koffer", "einstellungen", "hilfe"];
 const FARBWELTEN = {

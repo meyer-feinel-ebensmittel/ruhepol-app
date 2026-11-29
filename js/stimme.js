@@ -109,7 +109,7 @@ export async function speichere({ typ, dauer, bytes }) {
   const eintrag = { id: STIMME_ID, typ, dauer, erstellt: Date.now(), bytes };
   await imBereich("readwrite", (b) => b.put(eintrag));
   eigeneDa = true;
-  merkeWahl("eigene");
+  const wahlGemerkt = merkeWahl("eigene");
   meldeFenster("gespeichert");
   if (wirksam() === "eigene") {
     ablauf.vorbereitung += 1; // eine noch laufende Vorbereitung gilt nicht mehr
@@ -119,7 +119,7 @@ export async function speichere({ typ, dauer, bytes }) {
   } else {
     await bereiteVor(); // Wahl ließ sich nicht ändern: die bisherige Stimme bleibt (Codex R5 Nr. 3)
   }
-  return eintrag;
+  return { ...eintrag, wahlGemerkt }; // ob die Wahl gemerkt wurde, meldet der Koffer (Codex R6 Nr. 4)
 }
 
 /** Löscht die Aufnahme. Danach spricht beim Ankommen die gewählte mitgelieferte Stimme. */
@@ -233,10 +233,15 @@ kanal?.addEventListener("message", (e) => {
   const art = e.data?.stimme;
   if (!["gespeichert", "geloescht", "gewaehlt"].includes(art)) return;
   const meldeKoffer = () => document.dispatchEvent(new CustomEvent("ruhepol-stimme-geaendert"));
-  // Spricht hier gerade eine Stimme, gilt die Änderung erst für den nächsten Ablauf (Codex R5 Nr. 1).
-  // Ausnahme: Die gerade gespielte eigene Aufnahme wurde gelöscht – dann sofort anhalten.
-  const laeuftGerade = ablauf.aktiv || ablauf.wartet;
-  if (laeuftGerade && !(art === "geloescht" && ablauf.quelle === "eigene")) {
+  // Gelöscht, während hier die eigene Aufnahme spricht: sofort anhalten, nicht erst nach dem Laden
+  // der Ersatzstimme (Codex R6 Nr. 1). Das Ankommen geht mit den festen Sätzen weiter.
+  if (art === "geloescht" && ablauf.aktiv && ablauf.quelle === "eigene") {
+    halte();
+    meldeAblauf("fehler");
+    gibQuelleFrei();
+  } else if (ablauf.aktiv && ablauf.echt) {
+    // Spricht hier gerade eine Stimme, gilt die Änderung erst für den nächsten Ablauf (Codex R5 Nr. 1).
+    // Wartet der Ablauf noch auf seine Stimme, ersetzt die neue Wahl sie direkt (Codex R6 Nr. 2).
     ablauf.spaeter = true;
     meldeKoffer();
     return;
@@ -322,17 +327,22 @@ function spieler() {
   return s;
 }
 
-function stelleBereit(eintrag) {
-  const warteteNoch = ablauf.wartet;
-  const warAktiv = ablauf.aktiv; // z. B. in einem anderen Fenster ersetzt oder gelöscht
-  stoppe();
-  if (warAktiv) meldeAblauf("fehler");
+/** Quelle aus dem Spieler nehmen und ihren Speicher freigeben. */
+function gibQuelleFrei() {
   if (ablauf.url) URL.revokeObjectURL(ablauf.url);
   ablauf.url = null;
   ablauf.bereit = false;
   ablauf.echt = false;
   ablauf.dauer = 0;
   ablauf.quelle = null;
+}
+
+function stelleBereit(eintrag) {
+  const warteteNoch = ablauf.wartet;
+  const warAktiv = ablauf.aktiv; // z. B. in einem anderen Fenster ersetzt oder gelöscht
+  halte(); // ohne zurückgestellte Vorbereitung auszulösen (Codex R6 Nr. 2)
+  if (warAktiv) meldeAblauf("fehler");
+  gibQuelleFrei();
   const s = spieler();
   if (!eintrag?.bytes) {
     s.removeAttribute("src");
@@ -459,11 +469,15 @@ export function setzeFort() {
 }
 
 /** Ende des Ankommens oder des Ablaufs: Stimme anhalten. */
-export function stoppe() {
+function halte() {
   ablauf.aktiv = false;
   ablauf.wartet = false;
   ablauf.spieler?.pause();
   delete document.documentElement.dataset.stimme;
+}
+
+export function stoppe() {
+  halte();
   if (ablauf.spaeter) {
     // Änderung aus einem anderen Fenster, die während der Stimme zurückgestellt war
     ablauf.spaeter = false;

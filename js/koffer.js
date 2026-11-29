@@ -52,6 +52,7 @@ const k = {
   probeKnopf: null,    // welcher Knopf gerade abspielt
   mitgeliefert: {},    // gelesene Bytes der mitgelieferten Stimmen (für „Probe hören“ im Tipp)
   ladeFehler: {},      // mitgelieferte Stimme ließ sich nicht lesen
+  probeHinweis: null,  // zu welcher Probe der Lade- oder Fehlerhinweis gehört (Codex R6 Nr. 5)
   probeVersuch: 0,     // Nummer des letzten Abspielversuchs (gegen verspätete Fehler, Codex R5 Nr. 6)
 };
 
@@ -90,9 +91,10 @@ function zeige(zustand, fokus) {
   $("#neue-aufnahme").classList.toggle("pill-rand", zustand !== "leer");
 
   if (k.gespeichert) {
-    $("#stimme-info").textContent = stimme.wirksam(true) === "eigene"
+    // Aus der Stimme, die wirklich bereitliegt (Codex R6 Nr. 3)
+    $("#stimme-info").textContent = stimme.quelle() === "eigene"
       ? `${zeit(k.gespeichert.dauer)} · spricht beim Ankommen`
-      : `${zeit(k.gespeichert.dauer)} · oben nicht gewählt`;
+      : `${zeit(k.gespeichert.dauer)} · spricht gerade nicht beim Ankommen`;
   }
   zeigeWahl();
   if (k.entwurf) $("#entwurf-info").textContent = zeit(k.entwurf.dauer);
@@ -141,10 +143,15 @@ function werSpricht() {
 /** Häkchen und Wirklichkeit vergleichen: Liegt die gewählte Stimme nicht bereit, sagen wir es (Codex R5 Nr. 3). */
 async function pruefeStimme() {
   await stimme.fertigVorbereitet();
+  zeige(k.zustand); // Zeile „Deine Aufnahme“ nach dem echten Stand beschriften
+  const alt = $("#stimme-meldung").textContent;
   if (stimme.quelle() !== stimme.wirksam(Boolean(k.gespeichert))) {
-    melde(`Die gewählte Stimme ließ sich gerade nicht laden. Beim Ankommen ${werSpricht()}.`);
+    melde(`${STIMM_FEHLER} Beim Ankommen ${werSpricht()}.`);
+  } else if (alt.startsWith(STIMM_FEHLER)) {
+    melde(""); // früherer Ladefehler ist erledigt
   }
 }
+const STIMM_FEHLER = "Die gewählte Stimme ließ sich gerade nicht laden.";
 
 /** Mitgelieferte Stimmen vorab lesen, damit „Probe hören“ direkt im Tipp spielen kann (iOS). */
 function leseMitgelieferte() {
@@ -154,25 +161,35 @@ function leseMitgelieferte() {
       (bytes) => {
         k.mitgeliefert[art] = bytes;
         delete k.ladeFehler[art];
-        if ($("#stimme-meldung").textContent === LADE_HINWEIS) melde(""); // Hinweis erledigt (Nr. 5)
+        if (k.probeHinweis === art) {
+          k.probeHinweis = null;
+          melde(""); // Hinweis dieser Probe erledigt
+        }
       },
       () => {
         k.ladeFehler[art] = true;
+        if (k.probeHinweis === art) melde(PROBE_FEHLER);
       },
     );
   }
 }
 
 const LADE_HINWEIS = "Die Stimme wird noch geladen. Tippe gleich noch einmal.";
+const PROBE_FEHLER = "Die Probe ließ sich gerade nicht laden. Versuch es bitte gleich noch einmal.";
 
 function probeMitgeliefert(knopf) {
   const art = knopf.dataset.probe;
   const bytes = k.mitgeliefert[art];
   if (!bytes && k.probeKnopf !== knopf) {
     const fehlte = k.ladeFehler[art];
+    k.probeHinweis = art;
+    melde(fehlte ? PROBE_FEHLER : LADE_HINWEIS);
     leseMitgelieferte(); // erneut versuchen
-    melde(fehlte ? "Die Probe ließ sich gerade nicht laden. Versuch es bitte gleich noch einmal." : LADE_HINWEIS);
     return;
+  }
+  if (k.probeHinweis) {
+    k.probeHinweis = null;
+    melde("");
   }
   schalteProbe(knopf, stimme.MITGELIEFERT[art].typ, bytes);
 }
@@ -408,9 +425,14 @@ async function behalten() {
     if (k.entwurf === entwurf) k.entwurf = null;
     setzeBeschaeftigt(false);
     zeige("gespeichert", "#stimme-anhoeren");
-    melde(stimme.quelle() === "eigene"
-      ? "Gespeichert. Deine Stimme spricht ab jetzt beim Ankommen."
-      : `Gespeichert. Die Wahl ließ sich nicht ändern – beim Ankommen ${werSpricht()}.`);
+    // Speichern, Merken der Wahl und bereitliegende Stimme getrennt melden (Codex R6 Nr. 4)
+    if (!k.gespeichert.wahlGemerkt) {
+      melde(`Gespeichert. Die Wahl ließ sich auf diesem Gerät nicht speichern – beim Ankommen ${werSpricht()}.`);
+    } else if (stimme.quelle() === "eigene") {
+      melde("Gespeichert. Deine Stimme spricht ab jetzt beim Ankommen.");
+    } else {
+      melde(`Gespeichert. Beim Ankommen ${werSpricht()}.`);
+    }
     document.dispatchEvent(new CustomEvent("ruhepol-gespeichert")); // app.js fragt erneut um dauerhaften Speicher
   } catch (fehler) {
     setzeBeschaeftigt(false);
