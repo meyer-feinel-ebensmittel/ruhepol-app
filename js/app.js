@@ -30,7 +30,7 @@ import * as koffer from "./koffer.js";
 import { waermeVor } from "./ton.js";
 
 // Muss zu VERSION in sw.js passen. Hochzählen, wenn sich eine Datei ändert.
-const BUILD = "s5-v5";
+const BUILD = "s5-v6";
 
 const ANSICHTEN = ["start", "akut", "koffer", "einstellungen", "hilfe"];
 const FARBWELTEN = {

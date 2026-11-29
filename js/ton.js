@@ -41,8 +41,8 @@ const SCHLUESSEL = "ruhepol-klang"; // die Wahl im Koffer folgt in Bauschritt 6
 
 const ZIEL_PEGEL = 10 ** (-30 / 20); // −30 dBFS im Mittel
 const SPITZE = 0.9;
-const LAUT = 0.7;           // Grundlautstärke nach dem Angleichen
-const UNTER_STIMME = 0.35;  // Anteil, solange die Stimme spricht
+const LAUT = 0.4;           // Grundlautstärke nach dem Angleichen (s5-v6: von 0,7 gesenkt, iPhone-Test)
+const UNTER_STIMME = 0.25;  // Anteil, solange die Stimme spricht (s5-v6: von 0,35 gesenkt)
 const ATEM_TIEFE = 0.25;    // so viel leiser am Ende des Ausatmens
 const EINBLENDEN = 3;       // s
 const AUSKLINGEN = 5;       // s
