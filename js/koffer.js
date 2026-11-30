@@ -421,6 +421,12 @@ async function behalten() {
   setzeBeschaeftigt(true);
   try {
     const bytes = await entwurf.blob.arrayBuffer();
+    if (bytes.byteLength > stimme.MAX_AUFNAHME_BYTES) {
+      // Nie eine Aufnahme speichern, die sich nicht sichern ließe – die bisherige bleibt (Codex R28 Nr. 3)
+      setzeBeschaeftigt(false);
+      melde("Diese Aufnahme ist zu groß zum Speichern. Nimm bitte eine kürzere auf. Deine bisherige Aufnahme bleibt.");
+      return;
+    }
     k.gespeichert = await stimme.speichere({ typ: entwurf.typ, dauer: entwurf.dauer, bytes });
     if (k.entwurf === entwurf) k.entwurf = null;
     setzeBeschaeftigt(false);
@@ -456,18 +462,36 @@ function frageLoeschen() {
   if (k.beschaeftigt) return;
   leereProbe();
   melde("");
+  k.frageNr = (k.frageNr ?? 0) + 1; // diese Löschfrage (Codex R30 Nr. 3)
+  // Welche Aufnahme soll gelöscht werden? Beim Bestätigen nur genau diese (Codex R28 Nr. 1)
+  k.loeschKennzeichen = stimme.kennzeichen(k.gespeichert);
   zeige("rueckfrage", "#rueckfrage-text");
 }
 
 async function loeschen() {
   if (k.beschaeftigt) return;
+  k.frageNr = (k.frageNr ?? 0) + 1; // die Frage ist beantwortet
   setzeBeschaeftigt(true);
   try {
-    await stimme.loesche();
-    k.gespeichert = null;
+    if ((await stimme.loesche(k.loeschKennzeichen ?? null)) === "geaendert") {
+      // Inzwischen eine andere Aufnahme (z. B. aus einer Sicherung in einem zweiten Fenster): nicht löschen
+      k.gespeichert = (await stimme.lade()) ?? null;
+      setzeBeschaeftigt(false);
+      zeige(k.gespeichert ? "gespeichert" : "leer", k.gespeichert ? "#stimme-loeschen" : "#neue-aufnahme");
+      melde("Deine Aufnahme hat sich inzwischen geändert. Sie wurde nicht gelöscht.");
+      return;
+    }
     setzeBeschaeftigt(false);
-    zeige("leer", "#neue-aufnahme");
     melde(`Gelöscht. Beim Ankommen ${werSpricht()}.`);
+    // Den echten Stand aus der Ablage zeigen – ein zweites Fenster kann inzwischen neu gespeichert
+    // haben; seine Meldung kam während des Löschens (Codex R29 Nr. 1)
+    try {
+      k.gespeichert = (await stimme.lade()) ?? null;
+    } catch {
+      k.gespeichert = null;
+    }
+    zeige(k.gespeichert ? "gespeichert" : "leer", k.gespeichert ? "#stimme-loeschen" : "#neue-aufnahme");
+    pruefeStimme();
   } catch {
     setzeBeschaeftigt(false);
     zeige("gespeichert", "#stimme-loeschen");
@@ -520,6 +544,7 @@ export function richteEin() {
   $("#stimme-loeschen").addEventListener("click", frageLoeschen);
   $("#loeschen-ja").addEventListener("click", loeschen);
   $("#loeschen-nein").addEventListener("click", () => {
+    k.frageNr = (k.frageNr ?? 0) + 1; // die Frage ist beantwortet (Codex R30 Nr. 3)
     if (!k.beschaeftigt) zeige("gespeichert", "#stimme-loeschen");
   });
   for (const feld of document.querySelectorAll('input[name="stimme-wahl"]')) {
@@ -538,10 +563,17 @@ export function richteEin() {
     if (document.visibilityState === "hidden" && location.hash === "#koffer") verlasse();
   });
   // In einem anderen Fenster gespeichert oder gelöscht (Nr. 7): Anzeige erneuern.
-  document.addEventListener("ruhepol-stimme-geaendert", () => {
+  document.addEventListener("ruhepol-stimme-geaendert", async () => {
     if (location.hash === "#koffer" && !k.beschaeftigt) {
+      const frage = k.zustand === "rueckfrage" ? k.frageNr : null;
       leereProbe();
-      zeigeSeite();
+      await zeigeSeite();
+      // Nur wenn genau diese Löschfrage noch offen war und jetzt geschlossen wurde (Codex R30 Nr. 3)
+      if (frage !== null && frage === k.frageNr) {
+        // Die Löschfrage schließt sich – Fokus nicht im Nichts lassen, kurz sagen warum (Codex R29 Nr. 3)
+        $(k.gespeichert ? "#stimme-loeschen" : "#neue-aufnahme").focus();
+        melde("Deine Aufnahme wurde inzwischen geändert. Es wurde nichts gelöscht.");
+      }
     }
   });
 }

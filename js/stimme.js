@@ -106,7 +106,7 @@ export function lade() {
  * Lädt sie für den Ablauf und meldet es anderen Fenstern.
  */
 export async function speichere({ typ, dauer, bytes }) {
-  const eintrag = { id: STIMME_ID, typ, dauer, erstellt: Date.now(), bytes };
+  const eintrag = { id: STIMME_ID, nr: neueNr(), typ, dauer, erstellt: Date.now(), bytes };
   await imBereich("readwrite", (b) => b.put(eintrag));
   eigeneDa = true;
   const wahlGemerkt = merkeWahl("eigene");
@@ -122,9 +122,90 @@ export async function speichere({ typ, dauer, bytes }) {
   return { ...eintrag, wahlGemerkt }; // ob die Wahl gemerkt wurde, meldet der Koffer (Codex R6 Nr. 4)
 }
 
-/** Löscht die Aufnahme. Danach spricht beim Ankommen die gewählte mitgelieferte Stimme. */
-export async function loesche() {
-  await imBereich("readwrite", (b) => b.delete(STIMME_ID));
+/** Kennzeichen einer Aufnahme für die Sicherung: null (keine) oder „erstellt:Größe“. */
+export function kennzeichen(eintrag) {
+  if (!eintrag?.bytes) return null;
+  // Eindeutige Nummer je gespeicherter Aufnahme (Codex R27 Nr. 3); ältere Einträge ohne Nummer:
+  // Zeitstempel und Größe wie bisher
+  return eintrag.nr ?? `${eintrag.erstellt}:${eintrag.bytes.byteLength}`;
+}
+
+/** Neue, zufällige Nummer für eine gespeicherte Aufnahme. */
+function neueNr() {
+  const z = new Uint8Array(16);
+  crypto.getRandomValues(z);
+  return Array.from(z, (x) => x.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Sicherung einlesen (js/sicherung.js, Codex R26 Nr. 1 und 4): Aufnahme ersetzen oder löschen –
+ * nur, wenn im Gerät noch dieselbe Aufnahme liegt wie bei der Rückfrage. Prüfen und Ändern
+ * geschehen in EINEM Schreibvorgang; ein anderes Fenster kann nicht dazwischen speichern.
+ * Danach wird die endgültige Stimmwahl einmal gesetzt (kein Zwischenstand „eigene“).
+ * Ergebnis: "geaendert" oder { wahlGemerkt }.
+ */
+export async function ersetzeAusSicherung(erwartet, aufnahme, wahl) {
+  const db = await oeffneDb();
+  const status = await new Promise((fertig, fehler) => {
+    const tx = db.transaction(BEREICH, "readwrite");
+    const bereich = tx.objectStore(BEREICH);
+    let ergebnis = "ok";
+    const lesen = bereich.get(STIMME_ID);
+    lesen.onsuccess = () => {
+      if (kennzeichen(lesen.result) !== erwartet) {
+        ergebnis = "geaendert"; // nichts schreiben
+        return;
+      }
+      if (aufnahme) {
+        bereich.put({ id: STIMME_ID, nr: neueNr(), typ: aufnahme.typ, dauer: aufnahme.dauer, erstellt: Date.now(), bytes: aufnahme.bytes });
+      } else if (lesen.result) {
+        bereich.delete(STIMME_ID);
+      }
+    };
+    tx.oncomplete = () => fertig(ergebnis);
+    tx.onerror = () => fehler(tx.error);
+    tx.onabort = () => fehler(tx.error ?? new Error("abgebrochen"));
+  });
+  if (status === "geaendert") return "geaendert";
+  eigeneDa = Boolean(aufnahme);
+  // Endgültige Wahl: aus der Sicherung; ohne Angabe wie bei einer neuen Aufnahme „eigene“.
+  let ziel = WAHLEN.includes(wahl) ? wahl : aufnahme ? "eigene" : null;
+  if (ziel === "eigene" && !aufnahme) ziel = null;
+  const wahlGemerkt = merkeWahl(ziel);
+  meldeFenster(aufnahme ? "gespeichert" : "geloescht");
+  // Die Wiedergabe wird im Hintergrund vorbereitet – die Übernahme wartet nicht darauf (Codex R27 Nr. 1)
+  bereiteVor().catch(() => {});
+  return { wahlGemerkt };
+}
+
+/** Gemeinsame Grenze für eine gespeicherte Aufnahme – Koffer und Sicherung (Codex R27 Nr. 5, R28 Nr. 3). */
+export const MAX_AUFNAHME_BYTES = 6 * 1024 * 1024;
+
+/**
+ * Löscht die Aufnahme. Danach spricht beim Ankommen die gewählte mitgelieferte Stimme.
+ * erwartet (Kennzeichen aus der Rückfrage): nur löschen, wenn noch genau diese Aufnahme liegt –
+ * geprüft im selben Schreibvorgang (Codex R28 Nr. 1). Ergebnis dann "geaendert" oder undefined.
+ */
+export async function loesche(erwartet) {
+  if (erwartet !== undefined) {
+    const db = await oeffneDb();
+    const status = await new Promise((fertig, fehler) => {
+      const tx = db.transaction(BEREICH, "readwrite");
+      const bereich = tx.objectStore(BEREICH);
+      let ergebnis = "ok";
+      const lesen = bereich.get(STIMME_ID);
+      lesen.onsuccess = () => {
+        if (kennzeichen(lesen.result) !== erwartet) ergebnis = "geaendert";
+        else bereich.delete(STIMME_ID);
+      };
+      tx.oncomplete = () => fertig(ergebnis);
+      tx.onerror = () => fehler(tx.error);
+      tx.onabort = () => fehler(tx.error ?? new Error("abgebrochen"));
+    });
+    if (status === "geaendert") return "geaendert";
+  } else {
+    await imBereich("readwrite", (b) => b.delete(STIMME_ID));
+  }
   eigeneDa = false;
   if (gewaehlt() === "eigene") merkeWahl(null);
   meldeFenster("geloescht");
@@ -232,6 +313,8 @@ function meldeFenster(art) {
 kanal?.addEventListener("message", (e) => {
   const art = e.data?.stimme;
   if (!["gespeichert", "geloescht", "gewaehlt"].includes(art)) return;
+  // Sofort melden, noch vor dem Laden – eine vorbereitete Sicherung ist jetzt veraltet (Codex R27 Nr. 4)
+  document.dispatchEvent(new CustomEvent("ruhepol-aufnahme-anders"));
   const meldeKoffer = () => document.dispatchEvent(new CustomEvent("ruhepol-stimme-geaendert"));
   // Gelöscht, während hier die eigene Aufnahme spricht: sofort anhalten, nicht erst nach dem Laden
   // der Ersatzstimme (Codex R6 Nr. 1). Das Ankommen geht mit den festen Sätzen weiter.

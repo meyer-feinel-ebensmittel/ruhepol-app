@@ -19,7 +19,7 @@
 
 // Präfix schützt Ablagen anderer Seiten derselben Adresse (z. B. des Technik-Tests).
 const PRAEFIX = "ruhepol-";
-const VERSION = `${PRAEFIX}s9-v1`;
+const VERSION = `${PRAEFIX}s10-v1`;
 // Liegt erst in der Ablage, wenn alle Dateien drin sind – die App liest daran „startklar“ ab.
 const MARKE = "./offline-bereit";
 const DATEIEN = [
@@ -38,6 +38,7 @@ const DATEIEN = [
   "./js/erststart.js", // Bauschritt 7
   "./js/ueben.js", // Bauschritt 8
   "./js/fahrt.js", // Bauschritt 9
+  "./js/sicherung.js", // Bauschritt 10
   "./stimmen/ankommen-frau.wav", // mitgelieferte Stimmen (Bauschritt 4)
   "./stimmen/ankommen-mann.wav",
   "./klaenge/regen.mp3", // Naturklänge (Bauschritt 5), je 94 s

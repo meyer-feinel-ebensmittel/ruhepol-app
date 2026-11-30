@@ -31,10 +31,11 @@ import * as kofferWahl from "./koffer-wahl.js";
 import * as erststart from "./erststart.js";
 import * as ueben from "./ueben.js";
 import * as fahrt from "./fahrt.js";
+import * as sicherung from "./sicherung.js";
 import { waermeVor } from "./ton.js";
 
 // Muss zu VERSION in sw.js passen. Hochzählen, wenn sich eine Datei ändert.
-const BUILD = "s9-v1";
+const BUILD = "s10-v1";
 
 const ANSICHTEN = ["start", "ueben", "fahrt", "akut", "koffer", "einstellungen", "hilfe"];
 const FARBWELTEN = {
@@ -62,6 +63,7 @@ function zeigeAnsicht({ fokus }) {
     name = "start";
   }
   if (name !== "akut") akut.verlasse();
+  if (name !== "einstellungen") sicherung.verlasse(); // offene Rückfrage ungültig (Codex R25 Nr. 2)
   if (name !== "koffer") {
     koffer.verlasse(); // laufende Aufnahme beenden, Anhören stoppen
     kofferWahl.verlasse(); // Klang-Probe beenden
@@ -89,6 +91,7 @@ function zeigeAnsicht({ fokus }) {
   if (name === "einstellungen") {
     zeigeFarbwahl();
     pruefeSpeicher();
+    sicherung.zeigeSeite(); // Sicherungsdatei schon vor dem Tipp bereitlegen (Bauschritt 10)
   }
 }
 
@@ -340,7 +343,7 @@ function beobachteHilfeKnopf() {
 /* ---------------- Start ---------------- */
 
 function start() {
-  $("#version-zeile").textContent = `Ruhepol · Bauschritt 9 · ${BUILD}`;
+  $("#version-zeile").textContent = `Ruhepol · Bauschritt 10 · ${BUILD}`;
 
   akut.richteEin();
   koffer.richteEin();
@@ -348,6 +351,25 @@ function start() {
   erststart.richteEin();
   ueben.richteEin();
   fahrt.richteEin();
+  // Die Farbwelt liegt hier – die Sicherung bekommt Lesen und Setzen dazu (Bauschritt 10)
+  sicherung.richteEin({
+    // gespeicherte Farbwelt (auch wenn ein zweites Fenster sie geändert hat, Codex R27 Nr. 4)
+    aktuell: () => {
+      try {
+        const w = localStorage.getItem(SCHLUESSEL_FARBWELT);
+        if (Object.hasOwn(FARBWELTEN, w ?? "")) return w;
+      } catch {
+        // kein Speicher: die angezeigte gilt
+      }
+      return aktuelleFarbwelt();
+    },
+    setze: (wert) => {
+      setzeFarbwelt(wert);
+      zeigeFarbwahl();
+      return speicher.ablageOk && aktuelleFarbwelt() === wert; // dauerhaft gespeichert? (Codex R25 Nr. 4)
+    },
+    namen: Object.fromEntries(Object.entries(FARBWELTEN).map(([k, v]) => [k, v.name])),
+  });
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") kofferWahl.verlasse(); // Probe nicht im Hintergrund
   });
@@ -359,7 +381,10 @@ function start() {
 
   for (const feld of document.querySelectorAll('input[name="farbwelt"]')) {
     feld.addEventListener("change", () => {
-      if (feld.checked) setzeFarbwelt(feld.value);
+      if (feld.checked) {
+        setzeFarbwelt(feld.value);
+        sicherung.bereite(); // die vorbereitete Sicherung enthält die neue Farbwelt
+      }
     });
   }
   $("#hilfe-pill").addEventListener("click", hilfeKnopfGetippt);

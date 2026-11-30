@@ -237,6 +237,13 @@ function baueSchleife(b) {
 
 /** Einmal beim Öffnen der App: Tonweg bauen und den eingestellten Klang vorbereiten. */
 export function bereiteVor() {
+  // Ist inzwischen ein anderer Klang gewählt (z. B. durch eine Sicherung in einem zweiten Fenster),
+  // den alten nicht weiter verwenden – solange gerade nichts läuft (Codex R29 Nr. 2)
+  if (!k.laeuft && k.geladen && k.geladen !== gewaehlterKlang()) {
+    k.schleife = null;
+    k.geladen = null;
+    k.laden = null;
+  }
   if (k.laden || !dekoder()) return k.laden;
   const art = gewaehlterKlang();
   const laden = fetch(KLAENGE[art].datei)
@@ -283,6 +290,15 @@ export function waehleKlang(art) {
   k.laden = null;
   bereiteVor();
   return true;
+}
+
+/**
+ * Sicherung einlesen (js/sicherung.js): Lässt sich die Aufnahme wirklich entschlüsseln?
+ * Ergebnis: ihre Länge in Sekunden. Die Bytes selbst bleiben unverändert (Kopie wird gelesen).
+ */
+export function pruefeAufnahme(bytes) {
+  if (!dekoder()) return Promise.reject(new Error("kein Web Audio"));
+  return dekodiere(bytes.slice(0)).then((puffer) => puffer.duration);
 }
 
 /** Liest eine kurze Tondatei (Begleitsatz) zu einem abspielbaren Puffer. */
@@ -496,6 +512,8 @@ export function folgeUhr(stelle) {
  * Ergebnis: true = Ton läuft, false = blockiert (der Ablauf läuft trotzdem, ohne Ton).
  */
 export function starte() {
+  // Klangwahl aus einem zweiten Fenster: vor dem Start den gewählten Klang nachladen (Codex R29 Nr. 2)
+  if (!k.laeuft && k.geladen && k.geladen !== gewaehlterKlang()) bereiteVor();
   setzeSitzung();
   // Der Rhythmus gilt für diesen Ablauf – auch für den Kreis, wenn es keinen Ton gibt.
   const neu = einst.rhythmus();
@@ -540,14 +558,14 @@ export function tonMoeglich() {
  * (Codex R24 Nr. 1)
  */
 export function klangNeuVersuchen() {
-  if (k.schleife) return Promise.resolve(true);
+  if (klangDa()) return Promise.resolve(true);
   k.laden = null;
   return bereiteVor();
 }
 
 /** Liegt der Naturklang fertig gelesen bereit? (Fahrmodus startet erst dann, Codex R22 Nr. 2) */
 export function klangDa() {
-  return Boolean(k.schleife);
+  return Boolean(k.schleife) && k.geladen === gewaehlterKlang();
 }
 
 /** Fahrmodus: Läuft der Ton-Kontext UND ist der Naturklang wirklich gestartet? (Codex R21 Nr. 2) */

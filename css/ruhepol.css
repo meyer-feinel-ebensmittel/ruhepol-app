@@ -1044,3 +1044,20 @@ html[data-fahrt] .fahrt-stopp {
   touch-action: manipulation;
 }
 html[data-fahrt] .hilfe-pill { opacity: .45; }
+
+/* ================= Bauschritt 10: Sicherung ================= */
+.sicherung-zeile {
+  width: 100%;
+  background: none;
+  border-left: 0;
+  border-right: 0;
+  border-top: 0;
+  font: inherit;
+  text-align: left;
+}
+.sicherung-hinweis { margin: 10px 0 0; font-size: 13px; line-height: 1.5; color: var(--gedaempft); }
+.sicherung-frage { margin-top: 14px; padding: 16px; border-radius: 18px; }
+.sicherung-frage .zeile-neben { font-size: 14px; line-height: 1.55; color: var(--text); }
+.sicherung-knoepfe { display: grid; gap: 10px; margin-top: 14px; }
+.sicherung-status { margin: 10px 0 0; font-size: 14px; line-height: 1.5; color: var(--text); }
+.sicherung-status:empty { margin: 0; }

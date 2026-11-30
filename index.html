@@ -584,6 +584,43 @@
       </div>
     </section>
 
+    <!-- Bauschritt 10: Sicherung als Datei. Ruhepol sendet nichts von selbst – wohin die Datei
+         geht, entscheidet der Mensch im Teilen-Menü. Ruhige Zeilen, keine Kacheln. -->
+    <section class="abschnitt sicherung" aria-labelledby="si-label">
+      <h2 id="si-label" class="label">Sicherung</h2>
+      <ul class="zeilen">
+        <li>
+          <button class="zeile sicherung-zeile" id="sicherung-sichern" type="button">
+            <span class="zeile-text">
+              <span class="zeile-titel">Koffer als Datei sichern</span>
+              <span class="zeile-neben">Aufnahme und Einstellungen, für ein neues Handy</span>
+            </span>
+            <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg>
+          </button>
+        </li>
+        <li>
+          <button class="zeile sicherung-zeile" id="sicherung-einlesen" type="button">
+            <span class="zeile-text">
+              <span class="zeile-titel">Sicherung einlesen</span>
+              <span class="zeile-neben">Eine Ruhepol-Sicherung aus „Dateien“ wählen</span>
+            </span>
+            <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V8M7 13l5-5 5 5M5 5h14"/></svg>
+          </button>
+        </li>
+      </ul>
+      <input class="nur-vorlesen" id="sicherung-datei" type="file" accept=".json,application/json,text/plain" tabindex="-1" aria-hidden="true">
+      <p class="sicherung-hinweis">Die Datei enthält deine eigene Stimme. Am sichersten bewahrst du sie in „Dateien“ auf deinem iPhone auf oder schickst sie per AirDrop.</p>
+
+      <div class="flaeche sicherung-frage" id="sicherung-frage" hidden>
+        <p class="zeile-neben" id="sicherung-inhalt" tabindex="-1"></p>
+        <div class="sicherung-knoepfe">
+          <button class="pill pill-akzent" id="sicherung-ja" type="button" aria-describedby="sicherung-inhalt">Ja, Koffer ersetzen</button>
+          <button class="pill pill-rand" id="sicherung-nein" type="button">Abbrechen</button>
+        </div>
+      </div>
+      <p class="sicherung-status" id="sicherung-status" role="status"></p>
+    </section>
+
     <p class="fusszeile nachweis">Naturklänge: Joseph Sardin, BigSoundBank (CC0).<br>Mitgelieferte Stimmen: mit ElevenLabs erzeugt.</p>
     <p class="fusszeile" id="version-zeile"></p>
   </main>

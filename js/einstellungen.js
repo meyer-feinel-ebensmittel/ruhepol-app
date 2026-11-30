@@ -122,8 +122,8 @@ function kopie(a) {
   };
 }
 
-/** Prüft einen Ablauf vollständig. Ergebnis: der Ablauf oder null. */
-function pruefeAblauf(a) {
+/** Prüft einen Ablauf vollständig. Ergebnis: der Ablauf oder null. (Auch für js/sicherung.js) */
+export function pruefeAblauf(a) {
   if (!a || typeof a !== "object") return null;
   const r = a.reihenfolge;
   if (!Array.isArray(r) || r.length !== 2 || !r.includes("atmen") || !r.includes("erden")) return null;
