@@ -996,3 +996,51 @@ ul.zeilen { list-style: none; margin: 0; padding: 0; }
   text-transform: uppercase;
   color: var(--akzent-schrift);
 }
+
+/* ================= Bauschritt 9: Fahrmodus ================= */
+.fahrt-start { margin-top: 26px; }
+.fahrt-start:disabled { opacity: .6; cursor: default; }
+.fahrt-status:empty { margin: 0; }   /* bleibt im Baum, damit VoiceOver Änderungen ansagt */
+.fahrt-hinweis { margin: 10px 0 0; font-size: 13px; line-height: 1.5; color: var(--gedaempft); }
+.fahrt-anleitung { margin-top: 30px; border-top: 1px solid var(--linie); border-bottom: 1px solid var(--linie); }
+.fahrt-anleitung summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  padding: 10px 4px;
+  cursor: pointer;
+  list-style: none;
+}
+.fahrt-anleitung summary::-webkit-details-marker { display: none; }
+.fahrt-anleitung .pfeil { transition: transform .2s ease; }
+.fahrt-anleitung[open] .pfeil { transform: rotate(90deg); }
+.fahrt-schritte { padding: 4px 4px 20px; }
+.fahrt-schritte .label { margin-top: 16px; }
+.fahrt-schritte ol { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.55; }
+.fahrt-schritte li + li { margin-top: 6px; }
+.fahrt-adresse { font-weight: 600; overflow-wrap: anywhere; }
+
+/* Während der Fahrt: fast schwarz, nichts zum Hinsehen. Die ganze Fläche beendet den Fahrmodus. */
+.fahrt-stopp { display: none; }
+html[data-fahrt] body { background: #000; }
+html[data-fahrt] #akut .fortschritt,
+html[data-fahrt] #akut-ablauf,
+html[data-fahrt] .akut-unten { visibility: hidden; }
+html[data-fahrt] .fahrt-stopp {
+  display: flex;
+  position: fixed;
+  inset: 0;
+  z-index: 19;               /* unter dem Hilfe-Knopf (20) */
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  border: 0;
+  background: #000;
+  color: #3C4250;            /* bewusst sehr schwach: nicht hinsehen müssen */
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+html[data-fahrt] .hilfe-pill { opacity: .45; }

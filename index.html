@@ -89,11 +89,14 @@
           <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
         </a>
       </li>
-      <li class="zeile zeile-folgt">
-        <span class="zeile-text">
-          <span class="zeile-titel">Fahrmodus</span>
-          <span class="zeile-neben">Nur Stimme und Klang · folgt in Bauschritt 9</span>
-        </span>
+      <li>
+        <a class="zeile" href="#fahrt">
+          <span class="zeile-text">
+            <span class="zeile-titel">Fahrmodus</span>
+            <span class="zeile-neben">Nur Stimme und Klang</span>
+          </span>
+          <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        </a>
       </li>
     </ul>
   </main>
@@ -133,6 +136,49 @@
       <p class="uebung-text">Der ganze Ruhe-Ablauf, so wie er in deinem Koffer eingestellt ist. So kennst du ihn, bevor du ihn brauchst.</p>
       <button class="pill pill-rand uebung-start" id="ueben-ablauf" type="button" aria-describedby="ueben-ablauf-titel">Ablauf durchspielen</button>
     </section>
+  </main>
+
+  <!-- ============ Ansicht: Fahrmodus (Bauschritt 9) ============
+       Start im Stand vor der Fahrt (das iPhone gibt Ton nur nach einem Tipp frei).
+       Die Anleitung für Siri und die Automation ist aufklappbar, damit die Seite ruhig bleibt. -->
+  <main class="ansicht" id="fahrt" data-ansicht="fahrt" aria-labelledby="fahrt-titel" hidden>
+    <a class="zurueck" href="#start">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      Zurück
+    </a>
+    <h1 id="fahrt-titel" class="titel" tabindex="-1">Fahrmodus</h1>
+    <p class="gedaempft">Nur Stimme und Klang. Der Bildschirm wird dunkel, du musst nichts ansehen und nichts bedienen. Starte ihn, bevor du losfährst.</p>
+
+    <button class="pill pill-akzent fahrt-start" id="fahrt-starten" type="button" aria-describedby="fahrt-klang">Fahrmodus starten</button>
+    <!-- Statusbereich immer vorhanden (leer, wenn alles bereit ist): Änderungen sagt VoiceOver an -->
+    <p class="fahrt-hinweis fahrt-status" id="fahrt-klang" role="status"></p>
+    <p class="fahrt-hinweis">Starte, beende und starte neu nur im Stand. Häng dein iPhone vorher in die Halterung. Zum Beenden tippst du irgendwo auf den dunklen Bildschirm. Fällt der Ton aus, hält der Fahrmodus an und wartet, bis du im Stand neu startest.</p>
+
+    <details class="fahrt-anleitung">
+      <summary>
+        <span class="zeile-text">
+          <span class="zeile-titel">Mit Siri oder automatisch öffnen</span>
+          <span class="zeile-neben">Anleitung für die App „Kurzbefehle“</span>
+        </span>
+        <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+      </summary>
+      <div class="fahrt-schritte">
+        <h2 class="label">Per Siri</h2>
+        <ol>
+          <li>Öffne die App „Kurzbefehle“ und tippe auf „+“.</li>
+          <li>Füge die Aktion „URL öffnen“ hinzu und trage diese Adresse ein: <span class="fahrt-adresse" id="fahrt-adresse"></span></li>
+          <li>Nenne den Kurzbefehl „Ruhepol Fahrt“. Dann reicht: „Hey Siri, Ruhepol Fahrt“.</li>
+        </ol>
+        <h2 class="label">Automatisch im Auto</h2>
+        <ol>
+          <li>Tippe in „Kurzbefehle“ auf „Automation“ und dann auf „+“.</li>
+          <li>Wähle „CarPlay“ oder „Bluetooth“ mit deinem Auto und „Wenn verbunden“.</li>
+          <li>Wähle „Sofort ausführen“ und die Aktion „URL öffnen“ mit derselben Adresse.</li>
+        </ol>
+        <p class="fahrt-hinweis">Danach sollte sich diese Seite öffnen. Probier das einmal im Stand aus, mit gesperrtem und mit entsperrtem iPhone – je nach Einstellung fragt das iPhone zuerst nach dem Entsperren. Tippe dann einmal auf „Fahrmodus starten“, im Stand. Ohne diesen Tipp spielt das iPhone keinen Ton ab.</p>
+        <p class="fahrt-hinweis">Öffnet sich dabei Safari statt Ruhepol vom Home-Bildschirm, fehlen dort deine eigene Aufnahme und dein Koffer – sie liegen nur in Ruhepol auf dem Home-Bildschirm.</p>
+      </div>
+    </details>
   </main>
 
   <!-- ============ Ansicht: Akuthilfe ============ -->
@@ -605,6 +651,12 @@
   <div class="akut-unten" id="akut-unten" hidden>
     <button class="pill pill-rand" id="sanft-beenden" type="button">Sanft beenden</button>
   </div>
+
+  <!-- Fahrmodus (Bauschritt 9): die ganze dunkle Fläche ist der Stopp-Knopf. Nur sichtbar, solange
+       der Fahrmodus läuft (html[data-fahrt]). Der Hilfe-Knopf liegt darüber und bleibt erreichbar. -->
+  <button class="fahrt-stopp" id="fahrt-stopp" type="button" aria-label="Fahrmodus beenden">
+    <span aria-hidden="true">Tippen zum Beenden</span>
+  </button>
 
   <!-- ============ Hilfe-Knopf: auf jeder Ansicht ============ -->
   <a class="hilfe-pill" href="#hilfe" id="hilfe-pill" aria-label="Hilfe – Notruf 112 und Telefonseelsorge">

@@ -19,7 +19,7 @@
 
 // Präfix schützt Ablagen anderer Seiten derselben Adresse (z. B. des Technik-Tests).
 const PRAEFIX = "ruhepol-";
-const VERSION = `${PRAEFIX}s8-v1`;
+const VERSION = `${PRAEFIX}s9-v1`;
 // Liegt erst in der Ablage, wenn alle Dateien drin sind – die App liest daran „startklar“ ab.
 const MARKE = "./offline-bereit";
 const DATEIEN = [
@@ -37,6 +37,7 @@ const DATEIEN = [
   "./js/begleitung.js",
   "./js/erststart.js", // Bauschritt 7
   "./js/ueben.js", // Bauschritt 8
+  "./js/fahrt.js", // Bauschritt 9
   "./stimmen/ankommen-frau.wav", // mitgelieferte Stimmen (Bauschritt 4)
   "./stimmen/ankommen-mann.wav",
   "./klaenge/regen.mp3", // Naturklänge (Bauschritt 5), je 94 s
@@ -49,7 +50,8 @@ const DATEIEN = [
 ];
 // Begleitsätze (Bauschritt 6): je Stimme 29 kurze Dateien, Liste wie in js/begleitung.js
 const SAETZE = ["K1", "K2", "K3", "K4", "R1", "R2", "R3", "T1", "T2", "T3", "T4", "T5", "T6",
-  "A3", "A5", "A6", "A7", "A8", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "H1", "H2", "H3", "S1"];
+  "A3", "A5", "A6", "A7", "A8", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "H1", "H2", "H3", "S1",
+  "F1", "F2", "F3", "F4", "F5"]; // F1–F5: Fahrmodus (Bauschritt 9)
 const AUS_ANKOMMEN = ["K1", "K2"];
 for (const art of ["frau", "mann"]) {
   for (const nr of SAETZE) {

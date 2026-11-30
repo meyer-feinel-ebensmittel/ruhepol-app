@@ -44,6 +44,12 @@
     - „ablauf“: der ganze Ablauf, wie im Koffer eingestellt.
     Oben steht klein „Übung“. Die kurzen Übungen enden von selbst (Atmen am Ende eines Atemzugs)
     mit „Übung beendet.“; ohne Ankommen spricht auch keine eigene Aufnahme.
+  Bauschritt 9 (Fahrmodus, js/fahrt.js): art „fahrt“ – Ankommen, dann Atmen ohne Ende, immer Ruhig 4–6
+    (kein Luftanhalten), keine Erdung. Der Bildschirm ist fast schwarz; die ganze Fläche beendet ihn.
+    Die Begleitung spricht die Fahrmodus-Sätze und alle 5 Minuten die Ansage zum Anhalten.
+    Nie stumm weiter (Codex R20 Nr. 1 und 2): Bleibt der Ton länger als 3 s weg oder liegt die
+    Ansage zum Anhalten nicht bereit, wird der Fahrmodus unterbrochen – mit „Im Stand neu starten“.
+    Die eigene Aufnahme spricht im Fahrmodus nicht (nur feste, freigegebene Sätze, Codex R20 Nr. 3).
 */
 
 import * as ton from "./ton.js";
@@ -81,7 +87,13 @@ const HALTEN = {
 
 /** Übungen (Bauschritt 8): Dauer der kurzen Übungen in Sekunden und Titel zum Vorlesen. */
 const UEBUNG_DAUER = { atmen: 180, erden: 60 };
-const UEBUNG_TITEL = { atmen: "Atemrhythmus lernen", erden: "Erdung üben", ablauf: "Ablauf durchspielen" };
+const UEBUNG_TITEL = {
+  atmen: "Atemrhythmus lernen", erden: "Erdung üben", ablauf: "Ablauf durchspielen", fahrt: "Fahrmodus",
+};
+const FAHRT_SATZ = "Der Klang führt dich. Deine Augen bleiben auf der Straße.";
+const FAHRT_STUMM_GRENZE = 3;   // s ohne laufenden Ton, dann wird der Fahrmodus unterbrochen
+const FAHRT_KLANG_GRENZE = 10;  // s Ton läuft, aber ohne Naturklang (noch nicht geladen oder fehlt)
+const FAHRT_ANSAGE_GRENZE = 20; // s im Atmen ohne bereitliegende Ansage F1, dann ebenso
 
 /** Die Phasen dieses Ablaufs, aus dem Koffer zusammengestellt (oder die eine Übung). */
 function bauePhasen(art = null) {
@@ -93,6 +105,8 @@ function bauePhasen(art = null) {
   };
   // Kurze Übungen: nur dieser eine Baustein, mit fester Dauer (Bauschritt 8)
   if (Object.hasOwn(UEBUNG_DAUER, art ?? "")) return [{ ...mitte[art], dauer: UEBUNG_DAUER[art] }];
+  // Fahrmodus (Bauschritt 9): Ankommen, dann Atmen, bis er beendet wird. Keine Erdung.
+  if (art === "fahrt") return [ANKOMMEN, { name: "atmen", wort: "Atmen", dauer: Infinity, satz: FAHRT_SATZ }];
   return [ANKOMMEN, ...a.reihenfolge.filter((n) => a[n].an).map((n) => mitte[n]), HALTEN];
 }
 
@@ -138,6 +152,8 @@ const zustand = {
   uebung: null,       // null (Akuthilfe) oder { art: "atmen"|"erden"|"ablauf", rhythmus } (Bauschritt 8)
   ende: Infinity,     // Sekunden: hier endet eine kurze Übung von selbst
   letztesT: 0,        // Zeit im Atemzyklus beim letzten Bild (erkennt den Beginn eines Atemzugs)
+  stummSeit: null,    // Fahrmodus: seit wann (ms) der Ton nicht hörbar ist
+  ohneKlangSeit: null, // Fahrmodus: seit wann (ms) kein Naturklang läuft
   bild: 0,            // requestAnimationFrame-Nummer
   wachSperre: null,
   wachAnfrage: false,
@@ -308,6 +324,11 @@ function bild() {
     }
   }
   if (index !== zustand.phase) zeigePhase(index);
+  const grund = zustand.uebung?.art === "fahrt" ? fahrtMussUnterbrechen(index, inPhase) : null;
+  if (grund) {
+    zeigeAbschluss(grund);
+    return;
+  }
   if (zustand.kette && index === 0) {
     // Label „Eine ruhige Stimme spricht“, solange die Begleitung das Ankommen spricht
     document.documentElement.dataset.stimme = begleitung.beschaeftigt() && ton.hoerbar() ? "spricht" : "fertig";
@@ -316,6 +337,31 @@ function bild() {
   zeigeAtem(t);
   begleitung.zeit(inPhase);
   zustand.bild = requestAnimationFrame(bild);
+}
+
+/**
+ * Fahrmodus: nie stumm weiterlaufen. Kein Ton seit mehr als 3 s (blockiert nach einer Unterbrechung)
+ * oder keine abspielbare Ansage zum Anhalten → unterbrechen (Codex R20 Nr. 1 und 2).
+ */
+function fahrtMussUnterbrechen(index, inPhase) {
+  const jetzt = performance.now();
+  if (ton.hoerbar()) {
+    zustand.stummSeit = null;
+  } else {
+    zustand.stummSeit ??= jetzt;
+    if (jetzt - zustand.stummSeit > FAHRT_STUMM_GRENZE * 1000) return "ton";
+  }
+  // Ein laufender Ton-Kontext allein ist nicht hörbar: der Klang muss wirklich spielen (Codex R21 Nr. 2)
+  if (ton.klangLaeuft()) {
+    zustand.ohneKlangSeit = null;
+  } else {
+    zustand.ohneKlangSeit ??= jetzt;
+    if (jetzt - zustand.ohneKlangSeit > FAHRT_KLANG_GRENZE * 1000) return "ton";
+  }
+  if (PHASEN[index].name !== "atmen") return null;
+  if (inPhase > FAHRT_ANSAGE_GRENZE && !begleitung.hat("F1")) return "ansage";
+  if (begleitung.anhaltenUeberfaellig(inPhase)) return "ansage"; // nicht gespielt oder hängt (Codex R21 Nr. 3)
+  return null;
 }
 
 function meldeTon(versuch) {
@@ -362,9 +408,9 @@ function starteJetzt(ab) {
   // Gesprochen wird das Ankommen nur, wenn es diese Phase gibt (nicht bei den kurzen Übungen).
   const mitAnkommen = ab === "ankommen" && PHASEN[0].name === "ankommen";
   begleitung.bereiteVor(stimme.wirksam()); // falls die Stimmwahl inzwischen gewechselt hat
-  if (mitAnkommen && stufe !== "aus" && eigene) {
+  if (mitAnkommen && stufe !== "aus" && eigene && art !== "fahrt") {
     // Die eigene Aufnahme spricht das Ankommen (js/stimme.js), danach begleitet die Frauenstimme.
-    begleitung.beginne(stufe, { mitAnkommen: false });
+    begleitung.beginne(stufe, { mitAnkommen: false, fahrt: art === "fahrt" });
     const art = stimme.spieleImAblauf(); // "spielt" | "wartet" | "aus"
     ton.unterStimme(art === "spielt");
     if (art === "spielt") {
@@ -375,7 +421,7 @@ function starteJetzt(ab) {
   } else {
     stimme.stoppe();
     ton.unterStimme(false);
-    begleitung.beginne(stufe, { mitAnkommen });
+    begleitung.beginne(stufe, { mitAnkommen, fahrt: art === "fahrt" });
     if (ab !== "ankommen") begleitung.schweige(); // „Noch eine Runde“ beginnt ohne Stimme
     const gesprochen = mitAnkommen ? begleitung.ankommenDauer() : 0;
     if (gesprochen > 0) {
@@ -402,8 +448,15 @@ function starteJetzt(ab) {
   // Kurze Übung: endet nach ihrer Dauer. Akuthilfe und „Ablauf durchspielen“ enden mit Halten nie von selbst.
   zustand.ende = zustand.dauern.reduce((summe, d) => summe + d, 0);
   zustand.letztesT = 0;
-  $("#uebung-label").hidden = !zustand.uebung;
-  $("#akut-titel").textContent = zustand.uebung ? `Übung: ${UEBUNG_TITEL[zustand.uebung.art]}` : "Ruhe-Ablauf";
+  $("#uebung-label").hidden = !zustand.uebung || art === "fahrt";
+  if (art === "fahrt") document.documentElement.dataset.fahrt = "an";
+  else delete document.documentElement.dataset.fahrt;
+  zustand.stummSeit = null;
+  zustand.ohneKlangSeit = null;
+  if (art === "fahrt") begleitung.ergaenze(); // fehlte F1 beim ersten Laden: noch einmal versuchen (Codex R21 Nr. 5)
+  $("#akut-titel").textContent = art === "fahrt"
+    ? "Fahrmodus"
+    : zustand.uebung ? `Übung: ${UEBUNG_TITEL[zustand.uebung.art]}` : "Ruhe-Ablauf";
   $("#akut-ablauf").hidden = false;
   $("#akut-unten").hidden = false;
   $("#abschluss").hidden = true;
@@ -413,12 +466,17 @@ function starteJetzt(ab) {
 }
 
 /** „Sanft beenden“: Ton läuft bis zur nächsten Stille aus, dann die Abschluss-Frage. */
-function zeigeAbschluss() {
+/**
+ * @param {"beendet"|"ton"|"ansage"} grund  „ton“/„ansage“: Fahrmodus unterbrochen (Codex R20 Nr. 1, R21 Nr. 5).
+ */
+function zeigeAbschluss(grund = "beendet") {
   zustand.laeuft = false;
   cancelAnimationFrame(zustand.bild);
   ton.stoppeSanft();
   stimme.stoppe();
-  begleitung.abschluss(); // Begleitend: ein letzter Satz, während der Klang ausklingt
+  // Unterbrochen: kein Abschluss-Satz, alles still (Codex R21 Nr. 6). Sonst: ein letzter Satz.
+  if (grund === "beendet") begleitung.abschluss();
+  else begleitung.stoppe();
   gibWachSperreFrei();
   sage("#phase-vorlesen", zeigePunkte(PHASEN.length));
   $("#akut").dataset.phase = "abschluss";
@@ -426,12 +484,20 @@ function zeigeAbschluss() {
   $("#akut-unten").hidden = true;
   $("#abschluss").hidden = false;
   const kurz = zustand.ende < Infinity; // kurze Übung (Bauschritt 8)
-  $("#abschluss-frage").textContent = kurz ? "Übung beendet." : "Wie geht es dir jetzt?";
-  $("#abschluss-ruhiger").textContent = kurz ? "Zurück zu den Übungen" : "Etwas ruhiger";
-  $("#abschluss-nochmal").textContent = kurz
-    ? "Noch einmal"
-    : PHASEN[1].name === "atmen" ? "Noch eine Runde atmen" : "Noch eine Runde";
-  $("#abschluss-hilfe").hidden = kurz;
+  const fahrt = zustand.uebung?.art === "fahrt"; // Fahrmodus (Bauschritt 9): wieder normal hell
+  delete document.documentElement.dataset.fahrt;
+  const unterbrochen = fahrt && grund !== "beendet";
+  $("#abschluss-frage").textContent = unterbrochen
+    ? grund === "ansage"
+      ? "Fahrmodus unterbrochen – die Ansage zum Anhalten ließ sich nicht abspielen. Starte ihn neu, wenn du stehst."
+      : "Fahrmodus unterbrochen – der Ton ist aus. Starte ihn neu, wenn du stehst."
+    : fahrt ? "Fahrmodus beendet." : kurz ? "Übung beendet." : "Wie geht es dir jetzt?";
+  $("#abschluss-ruhiger").textContent = fahrt ? "Zurück zum Start" : kurz ? "Zurück zu den Übungen" : "Etwas ruhiger";
+  $("#abschluss-nochmal").textContent = unterbrochen
+    ? "Im Stand neu starten"
+    : kurz ? "Noch einmal" : PHASEN[1].name === "atmen" ? "Noch eine Runde atmen" : "Noch eine Runde";
+  $("#abschluss-nochmal").hidden = fahrt && !unterbrochen;
+  $("#abschluss-hilfe").hidden = kurz || fahrt;
   $("#abschluss-frage").focus({ preventScroll: true });
 }
 
@@ -452,6 +518,9 @@ function setzeFort() {
   zustand.aktivSeit = jetzt;
   zustand.atemAnker = jetzt;
   zustand.atemWort = "";
+  // Zeit im Hintergrund zählt nicht als Tonausfall: Fristen beginnen neu (Codex R21 Nr. 4)
+  zustand.stummSeit = null;
+  zustand.ohneKlangSeit = null;
   meldeTon(ton.setzeFort());
   stimme.setzeFort();
   holeWachSperre();
@@ -470,6 +539,7 @@ export function verlasse() {
   gibWachSperreFrei();
   $("#akut-unten").hidden = true;
   delete document.documentElement.dataset.ablauf;
+  delete document.documentElement.dataset.fahrt;
 }
 
 /** Läuft gerade ein Ablauf (Phasen 1–4)? */
@@ -482,15 +552,29 @@ export function richteEin() {
   ton.bereiteVor();
   stimme.bereiteVor().then(() => begleitung.bereiteVor(stimme.wirksam()));
   document.addEventListener("ruhepol-stimme-geaendert", () => begleitung.bereiteVor(stimme.wirksam()));
-  $("#sanft-beenden").addEventListener("click", zeigeAbschluss);
+  // Ohne Ereignis-Objekt: zeigeAbschluss erwartet einen Grund (Codex R22 Nr. 1 – sonst fehlte S1)
+  $("#sanft-beenden").addEventListener("click", () => zeigeAbschluss());
+  // Fahrmodus: die ganze dunkle Fläche beendet ihn sanft (ein Tipp, ohne Hinsehen)
+  $("#fahrt-stopp").addEventListener("click", () => {
+    if (zustand.laeuft) zeigeAbschluss();
+  });
   $("#abschluss-ruhiger").addEventListener("click", () => {
-    location.hash = zustand.uebung ? "#ueben" : "#start";
+    location.hash = zustand.uebung && zustand.uebung.art !== "fahrt" ? "#ueben" : "#start";
   });
   $("#abschluss-nochmal").addEventListener("click", () => {
     // Kurze Übung: noch einmal von vorn (mit Stimme). Sonst „Noch eine Runde“ ab Atmen, still.
-    starte(zustand.ende < Infinity ? "ankommen" : "atmen", zustand.uebung);
+    // Fahrmodus (nach einer Unterbrechung): von vorn, mit Stimme
+    // Fahrmodus ohne bereiten Klang: nicht direkt neu starten, sondern über die Fahrmodus-Seite
+    // mit derselben Klangprüfung wie beim ersten Start (Codex R24 Nr. 3)
+    if (zustand.uebung?.art === "fahrt" && !ton.klangDa()) {
+      location.hash = "#fahrt";
+      return;
+    }
+    const vonVorn = zustand.ende < Infinity || zustand.uebung?.art === "fahrt";
+    starte(vonVorn ? "ankommen" : "atmen", zustand.uebung);
     // Der gedrückte Knopf verschwindet – Fokus in den Ablauf, damit VoiceOver dort weiterliest.
-    $("#akut-titel").focus({ preventScroll: true });
+    // Im Fahrmodus direkt auf die Stopp-Fläche (Codex R20 Nr. 5).
+    (zustand.uebung?.art === "fahrt" ? $("#fahrt-stopp") : $("#akut-titel")).focus({ preventScroll: true });
   });
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") {

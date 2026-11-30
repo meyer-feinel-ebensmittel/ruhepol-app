@@ -30,12 +30,13 @@ import * as koffer from "./koffer.js";
 import * as kofferWahl from "./koffer-wahl.js";
 import * as erststart from "./erststart.js";
 import * as ueben from "./ueben.js";
+import * as fahrt from "./fahrt.js";
 import { waermeVor } from "./ton.js";
 
 // Muss zu VERSION in sw.js passen. Hochzählen, wenn sich eine Datei ändert.
-const BUILD = "s8-v1";
+const BUILD = "s9-v1";
 
-const ANSICHTEN = ["start", "ueben", "akut", "koffer", "einstellungen", "hilfe"];
+const ANSICHTEN = ["start", "ueben", "fahrt", "akut", "koffer", "einstellungen", "hilfe"];
 const FARBWELTEN = {
   nachtblau: { name: "Ruhiges Nachtblau", statusleiste: "#0D1522" },
   sand: { name: "Warme Sandtöne", statusleiste: "#F7F0E4" },
@@ -73,13 +74,18 @@ function zeigeAnsicht({ fokus }) {
   window.scrollTo(0, 0);
 
   // Für Vorlesen (VoiceOver): nach einem Wechsel die Überschrift ansagen.
-  if (fokus) $(`#${name} h1`)?.focus({ preventScroll: true });
+  if (fokus) {
+    // Fahrmodus: Fokus direkt auf die Stopp-Fläche, damit VoiceOver sie sofort ansagt (Codex R20 Nr. 5)
+    const ziel = name === "akut" && document.documentElement.dataset.fahrt ? $("#fahrt-stopp") : $(`#${name} h1`);
+    ziel?.focus({ preventScroll: true });
+  }
 
   if (name === "koffer") {
     koffer.zeigeSeite();
     kofferWahl.zeigeSeite();
   }
   if (name === "ueben") ueben.zeigeSeite();
+  if (name === "fahrt") fahrt.zeigeSeite();
   if (name === "einstellungen") {
     zeigeFarbwahl();
     pruefeSpeicher();
@@ -334,13 +340,14 @@ function beobachteHilfeKnopf() {
 /* ---------------- Start ---------------- */
 
 function start() {
-  $("#version-zeile").textContent = `Ruhepol · Bauschritt 8 · ${BUILD}`;
+  $("#version-zeile").textContent = `Ruhepol · Bauschritt 9 · ${BUILD}`;
 
   akut.richteEin();
   koffer.richteEin();
   kofferWahl.richteEin();
   erststart.richteEin();
   ueben.richteEin();
+  fahrt.richteEin();
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") kofferWahl.verlasse(); // Probe nicht im Hintergrund
   });

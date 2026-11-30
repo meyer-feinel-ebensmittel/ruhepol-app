@@ -528,6 +528,33 @@ export function zeitImZyklus() {
   return (((k.ctx.currentTime - k.anker) % z) + z) % z;
 }
 
+/** Kann dieses Gerät überhaupt Töne lesen (Web Audio)? Sonst gibt es keinen Fahrmodus (Codex R23 Nr. 1). */
+export function tonMoeglich() {
+  // Lesen UND Abspielen müssen gehen (Codex R24 Nr. 4)
+  return Boolean(dekoder()) && Boolean(window.AudioContext || window.webkitAudioContext);
+}
+
+/**
+ * Fahrmodus: Hängt das Lesen des Klangs, den alten Versuch freigeben und neu beginnen.
+ * Verspätete Ergebnisse des alten Versuchs verwirft bereiteVor() selbst (k.laden !== laden).
+ * (Codex R24 Nr. 1)
+ */
+export function klangNeuVersuchen() {
+  if (k.schleife) return Promise.resolve(true);
+  k.laden = null;
+  return bereiteVor();
+}
+
+/** Liegt der Naturklang fertig gelesen bereit? (Fahrmodus startet erst dann, Codex R22 Nr. 2) */
+export function klangDa() {
+  return Boolean(k.schleife);
+}
+
+/** Fahrmodus: Läuft der Ton-Kontext UND ist der Naturklang wirklich gestartet? (Codex R21 Nr. 2) */
+export function klangLaeuft() {
+  return hoerbar() && Boolean(k.quelle);
+}
+
 /** Läuft der Ton-Kontext gerade hörbar? (Begleitsätze spielen nur dann.) */
 export function hoerbar() {
   return laeuftWirklich() && !k.pausiert;
