@@ -69,13 +69,16 @@
       <button class="pill pill-rand" id="erststart-ok" type="button">Verstanden</button>
     </section>
 
-    <!-- Die drei ruhigen Zugänge. Noch nicht gebaut – darum keine Links, sondern ein ehrlicher Hinweis. -->
+    <!-- Die drei ruhigen Zugänge. Was noch nicht gebaut ist, ist kein Link, sondern ein ehrlicher Hinweis. -->
     <ul class="zeilen" aria-label="Weitere Bereiche">
-      <li class="zeile zeile-folgt">
-        <span class="zeile-text">
-          <span class="zeile-titel">Vorbeugen &amp; Trainieren</span>
-          <span class="zeile-neben">Übungen für ruhige Zeiten · folgt in Bauschritt 8</span>
-        </span>
+      <li>
+        <a class="zeile" href="#ueben">
+          <span class="zeile-text">
+            <span class="zeile-titel">Vorbeugen &amp; Trainieren</span>
+            <span class="zeile-neben">Übungen für ruhige Zeiten</span>
+          </span>
+          <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        </a>
       </li>
       <li>
         <a class="zeile" href="#koffer">
@@ -95,11 +98,50 @@
     </ul>
   </main>
 
+  <!-- ============ Ansicht: Vorbeugen & Trainieren (Bauschritt 8) ============
+       Drei kurze Übungen für ruhige Zeiten. Ruhige Abschnitte mit Haarlinien, keine Kacheln.
+       Es wird nichts gezählt und nichts gespeichert. -->
+  <main class="ansicht" id="ueben" data-ansicht="ueben" aria-labelledby="ueben-titel" hidden>
+    <a class="zurueck" href="#start">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      Zurück
+    </a>
+    <h1 id="ueben-titel" class="titel" tabindex="-1">Üben, wenn es ruhig ist</h1>
+    <p class="gedaempft">Wer die Übungen in ruhigen Zeiten kennt, findet sie in schweren Momenten leichter.</p>
+
+    <section class="abschnitt uebung" aria-labelledby="ueben-atmen-titel">
+      <h2 id="ueben-atmen-titel" class="uebung-titel">Atemrhythmus lernen</h2>
+      <p class="uebung-text">3 Minuten. Der Kreis führt dich. Ist die Stimm-Begleitung an, sagt sie am Anfang die Sekunden an.</p>
+      <fieldset class="dauer-wahl rhythmus-klein" id="ueben-rhythmus">
+        <legend class="nur-vorlesen">Rhythmus für diese Übung</legend>
+        <label><input type="radio" name="ueben-rhythmus" value="ruhig"><span>Ruhig 4–6</span></label>
+        <label><input type="radio" name="ueben-rhythmus" value="box"><span>Box</span></label>
+        <label><input type="radio" name="ueben-rhythmus" value="tief"><span>4-7-8</span></label>
+      </fieldset>
+      <p class="uebung-hinweis">Gilt nur für diese Übung. Dein Koffer bleibt, wie er ist.</p>
+      <button class="pill pill-rand uebung-start" id="ueben-atmen" type="button" aria-describedby="ueben-atmen-titel">Atmen üben</button>
+    </section>
+
+    <section class="abschnitt uebung" aria-labelledby="ueben-erden-titel">
+      <h2 id="ueben-erden-titel" class="uebung-titel">Erdung üben</h2>
+      <p class="uebung-text">1 Minute. Fünf Dinge sehen, vier hören, drei spüren, zwei riechen, eins schmecken.</p>
+      <button class="pill pill-rand uebung-start" id="ueben-erden" type="button" aria-describedby="ueben-erden-titel">Erdung üben</button>
+    </section>
+
+    <section class="abschnitt uebung" aria-labelledby="ueben-ablauf-titel">
+      <h2 id="ueben-ablauf-titel" class="uebung-titel">Ablauf einmal durchspielen</h2>
+      <p class="uebung-text">Der ganze Ruhe-Ablauf, so wie er in deinem Koffer eingestellt ist. So kennst du ihn, bevor du ihn brauchst.</p>
+      <button class="pill pill-rand uebung-start" id="ueben-ablauf" type="button" aria-describedby="ueben-ablauf-titel">Ablauf durchspielen</button>
+    </section>
+  </main>
+
   <!-- ============ Ansicht: Akuthilfe ============ -->
   <main class="ansicht ansicht-akut" id="akut" data-ansicht="akut" aria-labelledby="akut-titel" hidden>
     <h1 id="akut-titel" class="nur-vorlesen" tabindex="-1">Ruhe-Ablauf</h1>
 
     <div class="fortschritt">
+      <!-- Bauschritt 8: bei Übungen steht hier klein „Übung“ – kein Notfall -->
+      <p class="uebung-label" id="uebung-label" aria-hidden="true" hidden>Übung</p>
       <ol class="punkte" id="akut-punkte" aria-hidden="true">
         <li></li><li></li><li></li><li></li><li></li>
       </ol>
@@ -136,7 +178,7 @@
       <div class="abschluss-knoepfe">
         <button class="pill pill-akzent" id="abschluss-ruhiger" type="button">Etwas ruhiger</button>
         <button class="pill pill-rand" id="abschluss-nochmal" type="button">Noch eine Runde atmen</button>
-        <a class="pill pill-hilfe" href="#hilfe">Ich brauche Hilfe</a>
+        <a class="pill pill-hilfe" href="#hilfe" id="abschluss-hilfe">Ich brauche Hilfe</a>
       </div>
     </section>
   </main>

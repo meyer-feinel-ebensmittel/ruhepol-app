@@ -72,7 +72,22 @@ export function setzeBegleitung(w) {
 
 /* ---------------- Atemrhythmus ---------------- */
 
+/* Übungen (Bauschritt 8): Ein Rhythmus kann für einen einzigen Start geliehen werden.
+   Er liegt nur im Arbeitsspeicher, wird nie gespeichert und ändert den Koffer nicht. */
+let geliehen = null;
+
+/** Führt fn mit einem geliehenen Rhythmus aus (null = der aus dem Koffer). Danach gilt wieder der Koffer. */
+export function mitRhythmus(name, fn) {
+  geliehen = Object.hasOwn(RHYTHMEN, name ?? "") ? name : null;
+  try {
+    return fn();
+  } finally {
+    geliehen = null;
+  }
+}
+
 export function rhythmusName() {
+  if (geliehen) return geliehen;
   const w = lies(S.rhythmus);
   return Object.hasOwn(RHYTHMEN, w ?? "") ? w : "ruhig";
 }

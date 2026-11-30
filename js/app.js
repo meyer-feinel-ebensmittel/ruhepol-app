@@ -29,12 +29,13 @@ import * as akut from "./akut.js";
 import * as koffer from "./koffer.js";
 import * as kofferWahl from "./koffer-wahl.js";
 import * as erststart from "./erststart.js";
+import * as ueben from "./ueben.js";
 import { waermeVor } from "./ton.js";
 
 // Muss zu VERSION in sw.js passen. Hochzählen, wenn sich eine Datei ändert.
-const BUILD = "s7-v3";
+const BUILD = "s8-v1";
 
-const ANSICHTEN = ["start", "akut", "koffer", "einstellungen", "hilfe"];
+const ANSICHTEN = ["start", "ueben", "akut", "koffer", "einstellungen", "hilfe"];
 const FARBWELTEN = {
   nachtblau: { name: "Ruhiges Nachtblau", statusleiste: "#0D1522" },
   sand: { name: "Warme Sandtöne", statusleiste: "#F7F0E4" },
@@ -78,6 +79,7 @@ function zeigeAnsicht({ fokus }) {
     koffer.zeigeSeite();
     kofferWahl.zeigeSeite();
   }
+  if (name === "ueben") ueben.zeigeSeite();
   if (name === "einstellungen") {
     zeigeFarbwahl();
     pruefeSpeicher();
@@ -332,12 +334,13 @@ function beobachteHilfeKnopf() {
 /* ---------------- Start ---------------- */
 
 function start() {
-  $("#version-zeile").textContent = `Ruhepol · Bauschritt 7 · ${BUILD}`;
+  $("#version-zeile").textContent = `Ruhepol · Bauschritt 8 · ${BUILD}`;
 
   akut.richteEin();
   koffer.richteEin();
   kofferWahl.richteEin();
   erststart.richteEin();
+  ueben.richteEin();
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") kofferWahl.verlasse(); // Probe nicht im Hintergrund
   });

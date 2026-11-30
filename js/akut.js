@@ -38,6 +38,12 @@
     - Atemrhythmus: Ruhig 4–6 (Standard), Box 4-4-4-4, Tief 4-7-8. Beim Halten steht der Kreis still.
     - Stimm-Begleitung (js/begleitung.js): Begleitend (Standard), Dezent oder Aus.
       Mit eigener Aufnahme spricht sie das Ankommen, danach begleitet die Frauenstimme.
+  Bauschritt 8 (Vorbeugen & Trainieren, js/ueben.js): Derselbe Bildschirm dient für Übungen.
+    - „atmen“: nur Atmen, 3 min, im Rhythmus der Übung (geliehen, der Koffer bleibt, wie er ist),
+    - „erden“: nur Erden, 1 min,
+    - „ablauf“: der ganze Ablauf, wie im Koffer eingestellt.
+    Oben steht klein „Übung“. Die kurzen Übungen enden von selbst (Atmen am Ende eines Atemzugs)
+    mit „Übung beendet.“; ohne Ankommen spricht auch keine eigene Aufnahme.
 */
 
 import * as ton from "./ton.js";
@@ -73,14 +79,20 @@ const HALTEN = {
   satz: "Bleib hier, so lange du magst. Du kannst jederzeit sanft beenden.",
 };
 
-/** Die Phasen dieses Ablaufs, aus dem Koffer zusammengestellt. */
-function bauePhasen() {
+/** Übungen (Bauschritt 8): Dauer der kurzen Übungen in Sekunden und Titel zum Vorlesen. */
+const UEBUNG_DAUER = { atmen: 180, erden: 60 };
+const UEBUNG_TITEL = { atmen: "Atemrhythmus lernen", erden: "Erdung üben", ablauf: "Ablauf durchspielen" };
+
+/** Die Phasen dieses Ablaufs, aus dem Koffer zusammengestellt (oder die eine Übung). */
+function bauePhasen(art = null) {
   const a = einst.ablauf();
   const r = einst.rhythmusName();
   const mitte = {
     atmen: { name: "atmen", wort: "Atmen", dauer: a.atmen.minuten * 60, satz: ATMEN_SATZ[r] },
     erden: { ...ERDEN_PHASE, dauer: a.erden.minuten * 60 },
   };
+  // Kurze Übungen: nur dieser eine Baustein, mit fester Dauer (Bauschritt 8)
+  if (Object.hasOwn(UEBUNG_DAUER, art ?? "")) return [{ ...mitte[art], dauer: UEBUNG_DAUER[art] }];
   return [ANKOMMEN, ...a.reihenfolge.filter((n) => a[n].an).map((n) => mitte[n]), HALTEN];
 }
 
@@ -123,6 +135,9 @@ const zustand = {
   atemTeil: "",       // zuletzt gemeldeter Teil des Atemzugs (für die Begleitung)
   kette: false,       // spricht die Begleitung das Ankommen (statt js/stimme.js)?
   ankommenBis: 0,     // längste erlaubte Dauer des Ankommens
+  uebung: null,       // null (Akuthilfe) oder { art: "atmen"|"erden"|"ablauf", rhythmus } (Bauschritt 8)
+  ende: Infinity,     // Sekunden: hier endet eine kurze Übung von selbst
+  letztesT: 0,        // Zeit im Atemzyklus beim letzten Bild (erkennt den Beginn eines Atemzugs)
   bild: 0,            // requestAnimationFrame-Nummer
   wachSperre: null,
   wachAnfrage: false,
@@ -274,17 +289,30 @@ function bild() {
     zustand.dauern[0] = Math.min(s + RUHE_NACH_STIMME, zustand.ankommenBis);
   }
   const { index, inPhase } = phaseZu(s);
+  // Atemkreis folgt dem Ton, wenn er läuft – sonst der Uhr. Solange der Ton läuft, wird die Uhr
+  // an ihm ausgerichtet: Fällt er aus, geht der Kreis an derselben Stelle weiter (Codex R9 Nr. 1).
+  const tonZeit = ton.zeitImZyklus();
+  if (tonZeit !== null) zustand.atemAnker = performance.now() - tonZeit * 1000;
+  const t = tonZeit ?? ((performance.now() - zustand.atemAnker) / 1000) % ton.zyklus();
+  // Ein neuer Atemzug beginnt, wenn die Zeit im Zyklus wieder kleiner wird – auch nach einer Pause,
+  // die mit einem neuen Einatmen fortsetzt (Codex R19 Nr. 1).
+  const neuerZug = t < zustand.letztesT;
+  zustand.letztesT = t;
+  if (s >= zustand.ende) {
+    // Kurze Übung vorbei – geprüft vor jeder Anzeige, damit nichts mehr angesagt wird (Codex R19 Nr. 2).
+    // Atmen endet an der Grenze zum nächsten Atemzug (kein halber Atemzug), Erden sofort.
+    // Notbremse: spätestens nach zwei weiteren Zyklen.
+    if (PHASEN[index].name !== "atmen" || neuerZug || s >= zustand.ende + 2 * ton.zyklus()) {
+      zeigeAbschluss();
+      return;
+    }
+  }
   if (index !== zustand.phase) zeigePhase(index);
   if (zustand.kette && index === 0) {
     // Label „Eine ruhige Stimme spricht“, solange die Begleitung das Ankommen spricht
     document.documentElement.dataset.stimme = begleitung.beschaeftigt() && ton.hoerbar() ? "spricht" : "fertig";
   }
   if (PHASEN[index].name === "erden") zeigeErden(inPhase, zustand.dauern[index]);
-  // Atemkreis folgt dem Ton, wenn er läuft – sonst der Uhr. Solange der Ton läuft, wird die Uhr
-  // an ihm ausgerichtet: Fällt er aus, geht der Kreis an derselben Stelle weiter (Codex R9 Nr. 1).
-  const tonZeit = ton.zeitImZyklus();
-  if (tonZeit !== null) zustand.atemAnker = performance.now() - tonZeit * 1000;
-  const t = tonZeit ?? ((performance.now() - zustand.atemAnker) / 1000) % ton.zyklus();
   zeigeAtem(t);
   begleitung.zeit(inPhase);
   zustand.bild = requestAnimationFrame(bild);
@@ -306,21 +334,35 @@ function meldeTon(versuch) {
 /**
  * Startet den Ablauf. MUSS direkt im Tipp-Ereignis aufgerufen werden (iOS gibt Ton nur dann frei).
  * @param {"ankommen"|"atmen"} ab  Ab welcher Phase („Noch eine Runde“ beginnt bei Atmen).
+ * @param {null|{art: string, rhythmus?: string}} uebung  null = Akuthilfe, sonst eine Übung (Bauschritt 8).
  */
-export function starte(ab = "ankommen") {
-  if (ab !== "ankommen") ab = bauePhasen()[1].name; // „Noch eine Runde“: Atmen oder – wenn aus – Erden (Codex R12 Nr. 8)
+export function starte(ab = "ankommen", uebung = null) {
+  zustand.uebung = uebung && Object.hasOwn(UEBUNG_TITEL, uebung.art) ? uebung : null;
+  // Der Rhythmus einer Übung gilt nur für diesen Start (Ton, Begleitung, Anzeige) – nie im Koffer.
+  einst.mitRhythmus(zustand.uebung?.rhythmus ?? null, () => starteJetzt(ab));
+}
+
+function starteJetzt(ab) {
+  const art = zustand.uebung?.art ?? null;
+  if (ab !== "ankommen") {
+    // „Noch eine Runde“: Atmen oder – wenn aus – Erden (Codex R12 Nr. 8); eine kurze Übung von vorn
+    const p = bauePhasen(art);
+    ab = (p[1] ?? p[0]).name;
+  }
   zustand.lauf += 1; // vor der Tonmeldung, damit sie zu diesem Ablauf gehört (Codex R10)
   meldeTon(ton.starte()); // weiterhin direkt im Tipp
   // Der Koffer gilt ab diesem Start: Phasen, Dauer, Rhythmus, Begleitung.
-  PHASEN = bauePhasen();
+  PHASEN = bauePhasen(art);
   TAKT_TEXT = TAKT_TEXTE[einst.rhythmusName()];
   zustand.dauern = PHASEN.map((p) => p.dauer);
   zustand.kette = false;
   delete $("#akut").dataset.mitStimme;
   const stufe = einst.begleitung();
   const eigene = stimme.wirksam() === "eigene";
+  // Gesprochen wird das Ankommen nur, wenn es diese Phase gibt (nicht bei den kurzen Übungen).
+  const mitAnkommen = ab === "ankommen" && PHASEN[0].name === "ankommen";
   begleitung.bereiteVor(stimme.wirksam()); // falls die Stimmwahl inzwischen gewechselt hat
-  if (ab === "ankommen" && stufe !== "aus" && eigene) {
+  if (mitAnkommen && stufe !== "aus" && eigene) {
     // Die eigene Aufnahme spricht das Ankommen (js/stimme.js), danach begleitet die Frauenstimme.
     begleitung.beginne(stufe, { mitAnkommen: false });
     const art = stimme.spieleImAblauf(); // "spielt" | "wartet" | "aus"
@@ -333,9 +375,9 @@ export function starte(ab = "ankommen") {
   } else {
     stimme.stoppe();
     ton.unterStimme(false);
-    begleitung.beginne(stufe, { mitAnkommen: ab === "ankommen" });
+    begleitung.beginne(stufe, { mitAnkommen });
     if (ab !== "ankommen") begleitung.schweige(); // „Noch eine Runde“ beginnt ohne Stimme
-    const gesprochen = ab === "ankommen" ? begleitung.ankommenDauer() : 0;
+    const gesprochen = mitAnkommen ? begleitung.ankommenDauer() : 0;
     if (gesprochen > 0) {
       zustand.kette = true;
       zustand.dauern[0] = Math.max(ANKOMMEN.dauer, Math.ceil(gesprochen) + RUHE_NACH_STIMME);
@@ -352,10 +394,16 @@ export function starte(ab = "ankommen") {
   zustand.aktivSeit = jetzt;
   zustand.atemAnker = jetzt;
   zustand.versatz = 0;
-  for (let i = 0; i < PHASEN.length && PHASEN[i].name !== ab; i++) {
+  const ziel = ab === "ankommen" ? PHASEN[0].name : ab;
+  for (let i = 0; i < PHASEN.length && PHASEN[i].name !== ziel; i++) {
     zustand.versatz += zustand.dauern[i];
   }
   zustand.phase = -1;
+  // Kurze Übung: endet nach ihrer Dauer. Akuthilfe und „Ablauf durchspielen“ enden mit Halten nie von selbst.
+  zustand.ende = zustand.dauern.reduce((summe, d) => summe + d, 0);
+  zustand.letztesT = 0;
+  $("#uebung-label").hidden = !zustand.uebung;
+  $("#akut-titel").textContent = zustand.uebung ? `Übung: ${UEBUNG_TITEL[zustand.uebung.art]}` : "Ruhe-Ablauf";
   $("#akut-ablauf").hidden = false;
   $("#akut-unten").hidden = false;
   $("#abschluss").hidden = true;
@@ -377,7 +425,13 @@ function zeigeAbschluss() {
   $("#akut-ablauf").hidden = true;
   $("#akut-unten").hidden = true;
   $("#abschluss").hidden = false;
-  $("#abschluss-nochmal").textContent = PHASEN[1].name === "atmen" ? "Noch eine Runde atmen" : "Noch eine Runde";
+  const kurz = zustand.ende < Infinity; // kurze Übung (Bauschritt 8)
+  $("#abschluss-frage").textContent = kurz ? "Übung beendet." : "Wie geht es dir jetzt?";
+  $("#abschluss-ruhiger").textContent = kurz ? "Zurück zu den Übungen" : "Etwas ruhiger";
+  $("#abschluss-nochmal").textContent = kurz
+    ? "Noch einmal"
+    : PHASEN[1].name === "atmen" ? "Noch eine Runde atmen" : "Noch eine Runde";
+  $("#abschluss-hilfe").hidden = kurz;
   $("#abschluss-frage").focus({ preventScroll: true });
 }
 
@@ -430,10 +484,11 @@ export function richteEin() {
   document.addEventListener("ruhepol-stimme-geaendert", () => begleitung.bereiteVor(stimme.wirksam()));
   $("#sanft-beenden").addEventListener("click", zeigeAbschluss);
   $("#abschluss-ruhiger").addEventListener("click", () => {
-    location.hash = "#start";
+    location.hash = zustand.uebung ? "#ueben" : "#start";
   });
   $("#abschluss-nochmal").addEventListener("click", () => {
-    starte("atmen");
+    // Kurze Übung: noch einmal von vorn (mit Stimme). Sonst „Noch eine Runde“ ab Atmen, still.
+    starte(zustand.ende < Infinity ? "ankommen" : "atmen", zustand.uebung);
     // Der gedrückte Knopf verschwindet – Fokus in den Ablauf, damit VoiceOver dort weiterliest.
     $("#akut-titel").focus({ preventScroll: true });
   });
