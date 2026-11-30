@@ -37,7 +37,6 @@
   --auf-akzent-neben: #4A3310;
   --zweit: #8FB4E3;
   --hilfe-text: #F4A299;
-  --hilfe-flaeche: #2D212B;       /* deckend: Koralle 14 % auf Grund – nichts scheint durch */
   --hilfe-rand: rgba(240, 139, 128, .35);
   --notruf-flaeche: rgba(240, 110, 96, .14);
   --linie: rgba(234, 240, 248, .10);
@@ -66,7 +65,6 @@
   --auf-akzent-neben: #2E1C0B;
   --zweit: #74512F;
   --hilfe-text: #9E3B2F;
-  --hilfe-flaeche: #EED7C8;
   --hilfe-rand: rgba(200, 90, 74, .35);
   --notruf-flaeche: rgba(200, 90, 74, .14);
   --linie: rgba(58, 46, 34, .12);
@@ -95,7 +93,6 @@
   --auf-akzent-neben: #24402D;
   --zweit: #A9CDB0;
   --hilfe-text: #F4A299;
-  --hilfe-flaeche: #352E27;
   --hilfe-rand: rgba(240, 139, 128, .35);
   --notruf-flaeche: rgba(240, 110, 96, .14);
   --linie: rgba(233, 241, 233, .10);
@@ -382,13 +379,16 @@ h1:focus, h2:focus { outline: none; }   /* Überschriften bekommen Fokus nur zum
   justify-content: center;
   gap: 8px;
   min-height: 54px;
-  width: min(calc(100% - 48px), 420px);
-  padding: 8px 18px;
+  min-width: 140px;
+  max-width: calc(100% - 48px);
+  padding: 8px 26px;
   border-radius: 27px;
-  background: var(--hilfe-flaeche);
-  border: 1px solid var(--hilfe-rand);
-  color: var(--hilfe-text);
-  font-size: 14px;
+  /* Ruhig statt Alarm (Wunsch Marco, Entwurf B): gedämpfte Farben der Farbwelt.
+     Kontrast Schrift/Fläche: Nachtblau 6,3:1 · Sand 5,8:1 · Wald 7,2:1 */
+  background: var(--bg-3);
+  border: 1px solid var(--rand-stark);
+  color: var(--gedaempft);
+  font-size: 15px;
   font-weight: 600;
   line-height: 1.3;
   text-align: center;
@@ -939,3 +939,36 @@ ul.zeilen { list-style: none; margin: 0; padding: 0; }
 }
 
 .kein-umbruch { white-space: nowrap; }
+
+/* ---------- Bauschritt 7: Erststart-Hinweis und Wegweiser ---------- */
+/* Ruhiger Kasten unter dem Notfallknopf – keine Kachel, kein Vordergrund-Fenster. */
+.erststart {
+  margin: 0 0 26px;
+  padding: 16px 18px 18px;
+  border-radius: 16px;
+  background: var(--flaeche);
+  border: 1px solid var(--linie);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+.erststart[hidden] { display: none; }
+.erststart-titel { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
+.erststart p { margin: 0 0 8px; }
+.erststart-tipp {
+  margin-top: 12px !important;
+  padding-top: 12px;
+  border-top: 1px solid var(--linie);
+}
+.erststart-tipp[hidden] { display: none; }
+.erststart .pill { margin-top: 14px; max-width: none; }
+
+.anrufe-zusatz { margin: 12px 2px 0; font-size: 13.5px; color: var(--gedaempft); }
+
+.wegweiser .weg {
+  display: flex;
+  flex-direction: column;
+  padding: 14px 2px;
+  border-bottom: 1px solid var(--linie);
+}
+.wegweiser .weg-anruf { flex-direction: row; align-items: center; min-height: 54px; }
+.wegweiser .zeile-neben { line-height: 1.45; margin-top: 4px; }

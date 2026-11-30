@@ -58,6 +58,17 @@
       <p class="offline-status" id="offline-status" data-zustand="pruefung" aria-live="polite">Offline-Kopie wird geprüft …</p>
     </div>
 
+    <!-- Erststart-Hinweis (Bauschritt 7): nur beim ersten Öffnen, steht UNTER dem Knopf und
+         versperrt nichts – der Notfallknopf bleibt sofort benutzbar (js/erststart.js). -->
+    <section class="erststart" id="erststart" aria-labelledby="erststart-titel" hidden>
+      <h2 class="erststart-titel" id="erststart-titel">Gut zu wissen</h2>
+      <p>Ruhepol begleitet und beruhigt. Es ersetzt keine ärztliche Behandlung und keine Therapie.</p>
+      <p>Neue oder ungewohnte körperliche Beschwerden – etwa Brustschmerz oder Atemnot – lass bitte zuerst ärztlich abklären. Bei Gefahr: Notruf 112.</p>
+      <p>Alles, was du in Ruhepol einstellst oder aufnimmst, bleibt auf diesem Gerät.</p>
+      <p class="erststart-tipp" id="erststart-tipp" hidden><strong>Tipp:</strong> Leg Ruhepol auf deinen Home-Bildschirm. Dann ist es mit einem Tipp da. Tippe in Safari auf „Teilen“ und dann auf „Zum Home-Bildschirm“.</p>
+      <button class="pill pill-rand" id="erststart-ok" type="button">Verstanden</button>
+    </section>
+
     <!-- Die drei ruhigen Zugänge. Noch nicht gebaut – darum keine Links, sondern ein ehrlicher Hinweis. -->
     <ul class="zeilen" aria-label="Weitere Bereiche">
       <li class="zeile zeile-folgt">
@@ -70,7 +81,7 @@
         <a class="zeile" href="#koffer">
           <span class="zeile-text">
             <span class="zeile-titel">Mein Koffer</span>
-            <span class="zeile-neben">Stimme · Klang und Atmung folgen</span>
+            <span class="zeile-neben">Stimme · Begleitung · Atmung · Klang</span>
           </span>
           <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
         </a>
@@ -501,7 +512,7 @@
     <div class="anrufe">
       <a class="anruf anruf-notruf" href="tel:112">
         <span class="anruf-nummer">112</span>
-        <span class="anruf-text">Notruf · bei Gefahr für Leib und Leben</span>
+        <span class="anruf-text">Notruf · bei Gefahr für Leib und Leben, auch bei Brustschmerz oder schwerer Atemnot</span>
       </a>
       <a class="anruf" href="tel:08001110111">
         <span class="anruf-nummer">0800 111 0 111</span>
@@ -516,6 +527,32 @@
         <span class="anruf-text">Seelsorge-Nummer · europaweit</span>
       </a>
     </div>
+    <p class="anrufe-zusatz">Lieber schreiben? Die TelefonSeelsorge bietet auch Chat und Mail an: online.telefonseelsorge.de</p>
+
+    <!-- Wegweiser (Bauschritt 7): ruhige Zeilen mit Haarlinien, keine Kacheln.
+         Keine App-Namen und keine Links nach außen – nur die Nummer 116 117 ist tippbar. -->
+    <section class="abschnitt" aria-labelledby="wegweiser-label">
+      <h2 id="wegweiser-label" class="label">Wenn du mehr Unterstützung möchtest</h2>
+      <ul class="zeilen wegweiser">
+        <li class="weg">
+          <span class="zeile-titel">Hausarztpraxis</span>
+          <span class="zeile-neben">Ein guter erster Schritt. Dort lässt sich auch klären, ob körperlich alles in Ordnung ist.</span>
+        </li>
+        <li>
+          <a class="zeile weg weg-anruf" href="tel:116117">
+            <span class="zeile-text">
+              <span class="zeile-titel">116 117 · Psychotherapeutische Sprechstunde</span>
+              <span class="zeile-neben">Die 116 117 vermittelt einen Termin für ein erstes Gespräch in einer Psychotherapie-Praxis, auch ohne Überweisung. Für gesetzlich Versicherte, rund um die Uhr. Unter derselben Nummer erreichst du auch den ärztlichen Bereitschaftsdienst – außerhalb der Sprechzeiten, wenn du dringend ärztliche Hilfe brauchst.</span>
+            </span>
+            <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+          </a>
+        </li>
+        <li class="weg">
+          <span class="zeile-titel">Apps auf Rezept</span>
+          <span class="zeile-neben">Für Ängste und Panik gibt es geprüfte Gesundheits-Apps, die Ärztinnen, Ärzte und Psychotherapeuten verschreiben können. Frag in der Praxis danach.</span>
+        </li>
+      </ul>
+    </section>
 
     <p class="hinweis">Ruhepol begleitet und beruhigt. Es ersetzt keine ärztliche Behandlung und keine Therapie. Neue oder ungewohnte körperliche Beschwerden – etwa Brustschmerz oder Atemnot – lass bitte zuerst ärztlich abklären.</p>
   </main>
@@ -528,12 +565,12 @@
   </div>
 
   <!-- ============ Hilfe-Knopf: auf jeder Ansicht ============ -->
-  <a class="hilfe-pill" href="#hilfe" id="hilfe-pill">
+  <a class="hilfe-pill" href="#hilfe" id="hilfe-pill" aria-label="Hilfe – Notruf 112 und Telefonseelsorge">
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/>
       <path d="M6 6l3.5 3.5M18 6l-3.5 3.5M6 18l3.5-3.5M18 18l-3.5-3.5"/>
     </svg>
-    Hilfe · Notruf 112 · Telefonseelsorge
+    Hilfe
   </a>
 
 </body>

@@ -28,10 +28,11 @@
 import * as akut from "./akut.js";
 import * as koffer from "./koffer.js";
 import * as kofferWahl from "./koffer-wahl.js";
+import * as erststart from "./erststart.js";
 import { waermeVor } from "./ton.js";
 
 // Muss zu VERSION in sw.js passen. Hochzählen, wenn sich eine Datei ändert.
-const BUILD = "s6-v6";
+const BUILD = "s7-v3";
 
 const ANSICHTEN = ["start", "akut", "koffer", "einstellungen", "hilfe"];
 const FARBWELTEN = {
@@ -331,11 +332,12 @@ function beobachteHilfeKnopf() {
 /* ---------------- Start ---------------- */
 
 function start() {
-  $("#version-zeile").textContent = `Ruhepol · Bauschritt 6 · ${BUILD}`;
+  $("#version-zeile").textContent = `Ruhepol · Bauschritt 7 · ${BUILD}`;
 
   akut.richteEin();
   koffer.richteEin();
   kofferWahl.richteEin();
+  erststart.richteEin();
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") kofferWahl.verlasse(); // Probe nicht im Hintergrund
   });
