@@ -41,12 +41,12 @@
   --notruf-flaeche: rgba(240, 110, 96, .14);
   --linie: rgba(234, 240, 248, .10);
   --flaeche: rgba(234, 240, 248, .05);
-  --inaktiv-punkt: #55688A;
+  --inaktiv-punkt: #6A7FA3;     /* Bauschritt 11: ≥ 3,4:1 auf allen Grundflächen (vorher #55688A) */
   --inaktiv-rand: #2C3A55;
   --fokus: #F6D9A8;
   --akzent-rgb: 233, 184, 114;   /* Schein um den Hauptknopf */
   --atem-rgb: 143, 180, 227;     /* Atemkreis (Zweitfarbe) */
-  --rand-stark: rgba(234, 240, 248, .28);
+  --rand-stark: rgba(234, 240, 248, .40); /* Bauschritt 11: ≥ 3:1 auf allen drei Grundflächen (vorher .28) */
   color-scheme: dark;
 }
 
@@ -69,12 +69,12 @@
   --notruf-flaeche: rgba(200, 90, 74, .14);
   --linie: rgba(58, 46, 34, .12);
   --flaeche: rgba(58, 46, 34, .05);
-  --inaktiv-punkt: #A8957D;
+  --inaktiv-punkt: #8F7B63;     /* Bauschritt 11: 3,6:1 (vorher #A8957D, 2,6:1) */
   --inaktiv-rand: #DCCDB6;
   --fokus: #8A4524;
   --akzent-rgb: 201, 121, 77;
   --atem-rgb: 168, 94, 54;
-  --rand-stark: rgba(58, 46, 34, .30);
+  --rand-stark: rgba(58, 46, 34, .60);   /* Bauschritt 11: ≥ 3:1, auch auf getönten Kästen (vorher .30) */
   color-scheme: light;
 }
 
@@ -97,12 +97,12 @@
   --notruf-flaeche: rgba(240, 110, 96, .14);
   --linie: rgba(233, 241, 233, .10);
   --flaeche: rgba(233, 241, 233, .05);
-  --inaktiv-punkt: #557A62;
+  --inaktiv-punkt: #5F8569;     /* Bauschritt 11: ≥ 3,3:1 (vorher #557A62) */
   --inaktiv-rand: #2A4436;
   --fokus: #CBE3C6;
   --akzent-rgb: 159, 196, 164;
   --atem-rgb: 169, 205, 176;
-  --rand-stark: rgba(233, 241, 233, .28);
+  --rand-stark: rgba(233, 241, 233, .40); /* Bauschritt 11: ≥ 3:1 (vorher .28) */
   color-scheme: dark;
 }
 
@@ -246,6 +246,10 @@ h1:focus, h2:focus { outline: none; }   /* Überschriften bekommen Fokus nur zum
 }
 .zeile:active,
 .auswahl-zeile:active { background: var(--flaeche); }
+/* Bauschritt 11 (zitternde Hände): 8 px Luft zwischen Zeilen, damit ein unruhiger Finger nicht die
+   Nachbarzeile trifft. Die Haarlinie bleibt, darunter liegt ein schmaler Streifen ohne Wirkung. */
+.zeilen > li + li,
+.auswahl-zeile + .auswahl-zeile { margin-top: 8px; }
 
 .zeile-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .zeile-titel { margin: 0; font-size: 15px; font-weight: 600; }
@@ -768,6 +772,12 @@ ul.zeilen { list-style: none; margin: 0; padding: 0; }
 
 /* Erden: Zahl und Text blenden weich ein, statt hart zu wechseln */
 .sanft-ein { animation: sanft-ein 1.2s ease-out; }
+/* Bauschritt 11: Abschluss, neue Runde und Rückfragen erscheinen weich statt schlagartig */
+#abschluss:not([hidden]),
+#akut-ablauf:not([hidden]),
+.rueckfrage:not([hidden]),
+#grund-rueckfrage:not([hidden]),
+.sicherung-frage:not([hidden]) { animation: sanft-ein .6s ease-out; }
 @keyframes sanft-ein {
   from { opacity: 0; }
   to   { opacity: 1; }
@@ -903,6 +913,9 @@ ul.zeilen { list-style: none; margin: 0; padding: 0; }
   color: var(--text);
 }
 .dauer-wahl input:checked + span { background: var(--akzent); border-color: var(--akzent); color: var(--auf-akzent); }
+/* Bauschritt 11: In Sand hebt sich der helle Akzent nur 2,6:1 vom Grund ab – ein dunklerer Rand (≥ 3,8:1) zeigt die Wahl */
+[data-farbwelt="sand"] .dauer-wahl input:checked + span,
+[data-farbwelt="sand"] .schalter input:checked { border-color: var(--akzent-tief); }
 .dauer-wahl input:focus-visible + span { outline: 2px solid var(--fokus); outline-offset: 2px; }
 .dauer-wahl input:disabled + span { opacity: .4; cursor: default; }
 
@@ -1000,7 +1013,9 @@ ul.zeilen { list-style: none; margin: 0; padding: 0; }
 /* ================= Bauschritt 9: Fahrmodus ================= */
 .fahrt-start { margin-top: 26px; }
 .fahrt-start:disabled { opacity: .6; cursor: default; }
-.fahrt-status:empty { margin: 0; }   /* bleibt im Baum, damit VoiceOver Änderungen ansagt */
+/* Bleibt im Baum, damit VoiceOver Änderungen ansagt. Bauschritt 11: eine Zeile ist immer frei –
+   verschwindet „Der Klang wird vorbereitet.“, rutscht nichts darunter nach oben. */
+.fahrt-status { min-height: calc(13px * 1.5); }
 .fahrt-hinweis { margin: 10px 0 0; font-size: 13px; line-height: 1.5; color: var(--gedaempft); }
 .fahrt-anleitung { margin-top: 30px; border-top: 1px solid var(--linie); border-bottom: 1px solid var(--linie); }
 .fahrt-anleitung summary {
@@ -1023,10 +1038,11 @@ ul.zeilen { list-style: none; margin: 0; padding: 0; }
 
 /* Während der Fahrt: fast schwarz, nichts zum Hinsehen. Die ganze Fläche beendet den Fahrmodus. */
 .fahrt-stopp { display: none; }
-html[data-fahrt] body { background: #000; }
-html[data-fahrt] #akut .fortschritt,
-html[data-fahrt] #akut-ablauf,
-html[data-fahrt] .akut-unten { visibility: hidden; }
+/* Kein schwarzer Seitenhintergrund mehr: Die Fläche selbst blendet weich ein und deckt dank
+   viewport-fit=cover alles ab (Codex R31 Nr. 2). */
+html[data-fahrt="an"] #akut .fortschritt,
+html[data-fahrt="an"] #akut-ablauf,
+html[data-fahrt="an"] .akut-unten { visibility: hidden; }
 html[data-fahrt] .fahrt-stopp {
   display: flex;
   position: fixed;
@@ -1043,7 +1059,31 @@ html[data-fahrt] .fahrt-stopp {
   cursor: pointer;
   touch-action: manipulation;
 }
-html[data-fahrt] .hilfe-pill { opacity: .45; }
+/* Hilfe-Knopf im Fahrmodus: eigene dunkle Form statt durchsichtig – lesbar (≈ 6:1), aber nachts
+   kein heller Fleck, auch nicht in Sand (Codex R31 Nr. 4) */
+/* Die Farben gleiten mit der dunklen Fläche – kein heller Fleck beim Wechsel (Codex R33 Nr. 4) */
+html[data-fahrt] .hilfe-pill,
+.hilfe-pill { transition: background-color 1.5s ease, border-color 1.5s ease, color 1.5s ease; }
+html[data-fahrt="an"] .hilfe-pill {
+  background: #0B0D12;
+  border-color: #4A5160;
+  color: #8C93A0;
+}
+/* Bauschritt 11: kein Blitz. Der Fahrmodus wird in 1,5 s dunkel und beim Ende in 1,5 s wieder hell –
+   gerade nachts im Auto und in der hellen Farbwelt Sand. "aus" = die dunkle Fläche blendet nur noch aus.
+   Ein Übergang statt Animation: Endet der Fahrmodus mitten im Dunkelwerden, wird es von dort aus
+   wieder hell – kein Sprung auf Schwarz (Codex R32 Nr. 4). @starting-style: Einblenden ab 0. */
+html[data-fahrt] .fahrt-stopp { transition: opacity 1.5s ease; }
+html[data-fahrt="an"] .fahrt-stopp { opacity: 1; }
+html[data-fahrt="aus"] .fahrt-stopp { opacity: 0; }
+@starting-style {
+  html[data-fahrt="an"] .fahrt-stopp { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Reines Überblenden ist keine Bewegung – hier bleibt es, damit es nicht doch blitzt */
+  html[data-fahrt] .fahrt-stopp,
+  html[data-fahrt] .hilfe-pill { transition-duration: 1.5s !important; }
+}
 
 /* ================= Bauschritt 10: Sicherung ================= */
 .sicherung-zeile {
@@ -1061,3 +1101,7 @@ html[data-fahrt] .hilfe-pill { opacity: .45; }
 .sicherung-knoepfe { display: grid; gap: 10px; margin-top: 14px; }
 .sicherung-status { margin: 10px 0 0; font-size: 14px; line-height: 1.5; color: var(--text); }
 .sicherung-status:empty { margin: 0; }
+
+/* ================= Bauschritt 11: Vibration (nur Geräte, die vibrieren können) ================= */
+.vibration-zeile { cursor: pointer; }
+.vibration-zeile .schalter { padding: 0; }

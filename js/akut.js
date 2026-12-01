@@ -50,6 +50,14 @@
     Nie stumm weiter (Codex R20 Nr. 1 und 2): Bleibt der Ton länger als 3 s weg oder liegt die
     Ansage zum Anhalten nicht bereit, wird der Fahrmodus unterbrochen – mit „Im Stand neu starten“.
     Die eigene Aufnahme spricht im Fahrmodus nicht (nur feste, freigegebene Sätze, Codex R20 Nr. 3).
+  Bauschritt 11 (Feinschliff):
+    - Vibration im Atemtakt, wo das Gerät sie kann (nicht auf dem iPhone): ein kurzer Puls beim
+      Einatmen, zwei ganz kurze beim Ausatmen – nur beim Atmen und Halten, nie im Fahrmodus.
+    - Der Fahrmodus wird weich dunkel und am Ende weich wieder hell (kein Blitz, data-fahrt "an"/"aus").
+      Beim Ausblenden fängt die Fläche Tipps ab, bis das Bild darunter zu sehen ist (Codex R32 Nr. 3).
+    - Doppeltippen (Codex R31/R32 Nr. 1): Die Knöpfe des Abschlusses liegen nie dort, wo nach
+      „Etwas ruhiger“ der Notfallknopf erscheint. Die Stopp-Fläche zählt Fingertipps erst nach
+      0,8 s Anlaufzeit – ein zitternder zweiter Tipp auf „Fahrmodus starten“ beendet ihn nicht.
 */
 
 import * as ton from "./ton.js";
@@ -129,6 +137,12 @@ const ERDEN = [
 ];
 const ATEM_ANZEIGE = { ein: "Atme ein …", halten: "Halten …", aus: "Atme aus …", pause: "Halten …" };
 const ATEM_VORLESEN = { ein: "Einatmen", halten: "Halten", aus: "Ausatmen", pause: "Halten" };
+/** Vibration im Atemtakt (ms an, aus, an …): sanft und kurz (Bauschritt 11). */
+const PULS = { ein: [40], aus: [20, 90, 20] };
+const FAHRT_AUSBLENDEN = 1600; // ms: so lange blendet die dunkle Fahrmodus-Fläche aus (CSS: 1,5 s)
+const FAHRT_ANLAUF = 800;      // ms: so lange zählt die Stopp-Fläche nach dem Start keinen Fingertipp
+const ABSTAND_NOTFALL = 16;    // px Luft zwischen Notfallknopf (auf dem Start) und Abschluss-Knöpfen
+const ANLAUF_NAEHE = 60;       // px: nur ein Tipp so nah am Start-Tipp gilt als möglicher Doppeltipp
 
 const $ = (sel) => document.querySelector(sel);
 const wenigerBewegung = matchMedia("(prefers-reduced-motion: reduce)");
@@ -155,6 +169,12 @@ const zustand = {
   stummSeit: null,    // Fahrmodus: seit wann (ms) der Ton nicht hörbar ist
   ohneKlangSeit: null, // Fahrmodus: seit wann (ms) kein Naturklang läuft
   bild: 0,            // requestAnimationFrame-Nummer
+  fahrtAus: 0,        // Wecker: dunkle Fahrmodus-Fläche nach dem Ausblenden entfernen
+  fahrtSeit: 0,       // Zeitpunkt (ms), seit dem die Stopp-Fläche liegt
+  fahrtStartTipp: null, // { x, y } des Fingertipps, der den Fahrmodus gestartet hat (oder null)
+  letzterTipp: null,  // { x, y, t } des letzten Fingertipps (Anlaufzeit, Codex R33 Nr. 1)
+  fahrtAusBis: 0,     // bis wann (ms) die Fläche ausblendet
+  grenzeUnten: Infinity, // Oberkante von „Sanft beenden“ beim letzten Abschluss
   wachSperre: null,
   wachAnfrage: false,
 };
@@ -186,6 +206,104 @@ async function holeWachSperre() {
 function gibWachSperreFrei() {
   zustand.wachSperre?.release().catch(() => {});
   zustand.wachSperre = null;
+}
+
+/* ---------------- Bauschritt 11: Vibration, Fahrmodus-Fläche, Bildwechsel ---------------- */
+
+/** Ein Puls am Beginn von Ein- und Ausatmen – nur wo möglich und gewünscht, nie im Fahrmodus. */
+function vibriere(teil, phase) {
+  if (zustand.uebung?.art === "fahrt") return;
+  if (phase !== "atmen" && phase !== "halten") return;
+  if (!Object.hasOwn(PULS, teil) || !einst.vibrationMoeglich() || !einst.vibration()) return;
+  if (document.visibilityState !== "visible") return;
+  try {
+    navigator.vibrate(PULS[teil]);
+  } catch {
+    // Gerät lehnt ab: still weiter
+  }
+}
+
+function stoppeVibration() {
+  if (!einst.vibrationMoeglich()) return;
+  try {
+    navigator.vibrate(0);
+  } catch {
+    // nichts zu tun
+  }
+}
+
+/**
+ * Fahrmodus-Fläche: dunkel werden ("an") oder weich ausblenden ("aus") und danach entfernen.
+ * sofort: Ansicht wird verlassen (z. B. Hilfe) – die Fläche ist sofort weg, nichts liegt über
+ * den Ruflinks (Codex R31 Nr. 3).
+ */
+function fahrtAnsicht(an, sofort = false) {
+  const html = document.documentElement;
+  const stopp = $("#fahrt-stopp");
+  clearTimeout(zustand.fahrtAus);
+  if (an) {
+    stopp.removeAttribute("aria-hidden");
+    stopp.tabIndex = 0;
+    zustand.fahrtSeit = performance.now();
+    // Kam der Start durch einen Fingertipp (eben gerade)? Nur dort gilt die Anlaufzeit.
+    const t = zustand.letzterTipp;
+    zustand.fahrtStartTipp = t && zustand.fahrtSeit - t.t < 1000 ? { x: t.x, y: t.y } : null;
+    html.dataset.fahrt = "an";
+    return;
+  }
+  // Beim Ausblenden: nicht mehr vorlesbar und nicht fokussierbar. Tipps fängt die Fläche weiter ab,
+  // bis das Bild darunter zu sehen ist (Codex R32 Nr. 3) – der Hilfe-Knopf liegt darüber.
+  stopp.setAttribute("aria-hidden", "true");
+  stopp.tabIndex = -1;
+  if (sofort || html.dataset.fahrt !== "an") {
+    delete html.dataset.fahrt;
+    return;
+  }
+  html.dataset.fahrt = "aus";
+  zustand.fahrtAusBis = performance.now() + FAHRT_AUSBLENDEN;
+  // Weg ist die Fläche am Ende des Übergangs (transitionend) – der Wecker ist nur der Rückfall,
+  // und beim Zurückkommen in die App wird ein abgelaufenes Ausblenden sofort aufgeräumt (Codex R33 Nr. 2).
+  zustand.fahrtAus = setTimeout(raeumeFahrtFlaecheAuf, FAHRT_AUSBLENDEN);
+}
+
+/** Ausgeblendete Fahrmodus-Fläche entfernen (Ende des Übergangs, Wecker oder Rückkehr in die App). */
+function raeumeFahrtFlaecheAuf() {
+  const html = document.documentElement;
+  if (html.dataset.fahrt !== "aus") return;
+  clearTimeout(zustand.fahrtAus);
+  delete html.dataset.fahrt;
+}
+
+/**
+ * Doppeltippen (Codex R31/R32 Nr. 1): Nach „Etwas ruhiger“ erscheint der Start mit dem Notfallknopf.
+ * Kein Abschluss-Knopf soll dort liegen, sonst startet ein zitternder zweiter Tipp alles neu.
+ * Die Lage des Notfallknopfs wird am Start gemessen (kurz unsichtbar eingeblendet, ohne Zeichnen
+ * dazwischen); liegen die Knöpfe zu hoch, rücken sie darunter – aber nie bis unter die Stelle von
+ * „Sanft beenden“ (grenzeUnten), denn dort lag gerade der Finger. Auf sehr kleinen Bildschirmen
+ * reicht der Platz nicht für beides; dann rücken sie so weit, wie es geht.
+ */
+function halteAbschlussFrei(grenzeUnten) {
+  const knoepfe = $(".abschluss-knoepfe");
+  knoepfe.style.marginTop = "";
+  // Nur nötig, wenn „Etwas ruhiger“ / „Zurück zum Start“ zum Start führt – nicht bei den Übungen (Codex R33 Nr. 3)
+  if (zustand.uebung && zustand.uebung.art !== "fahrt") return;
+  const start = $("#start");
+  const warVersteckt = start.hidden;
+  start.style.visibility = "hidden";
+  start.hidden = false;
+  // Der Start erscheint immer ganz oben (app.js scrollt nach oben): Seitenkoordinate = Bildschirmlage dort
+  const unterkante = $("#ruhe-knopf").getBoundingClientRect().bottom + window.scrollY;
+  start.hidden = warVersteckt;
+  start.style.visibility = "";
+  // Der Abschluss ist senkrecht mittig: Mehr Abstand oben verschiebt nur zum Teil – darum in Schritten
+  let rand = 0;
+  for (let i = 0; i < 12; i++) {
+    const r = knoepfe.getBoundingClientRect();
+    const schritt = Math.min(unterkante + ABSTAND_NOTFALL - r.top, grenzeUnten - ABSTAND_NOTFALL - r.bottom);
+    if (schritt < 1) break;
+    rand += schritt;
+    knoepfe.style.marginTop = `${Math.ceil(rand)}px`;
+  }
 }
 
 /* ---------------- Anzeige und Ansagen ---------------- */
@@ -254,6 +372,7 @@ function zeigeAtem(t) {
   if (teil !== zustand.atemTeil) {
     zustand.atemTeil = teil;
     begleitung.atem(teil);
+    vibriere(teil, phase);
   }
 }
 
@@ -449,8 +568,7 @@ function starteJetzt(ab) {
   zustand.ende = zustand.dauern.reduce((summe, d) => summe + d, 0);
   zustand.letztesT = 0;
   $("#uebung-label").hidden = !zustand.uebung || art === "fahrt";
-  if (art === "fahrt") document.documentElement.dataset.fahrt = "an";
-  else delete document.documentElement.dataset.fahrt;
+  fahrtAnsicht(art === "fahrt");
   zustand.stummSeit = null;
   zustand.ohneKlangSeit = null;
   if (art === "fahrt") begleitung.ergaenze(); // fehlte F1 beim ersten Laden: noch einmal versuchen (Codex R21 Nr. 5)
@@ -470,10 +588,17 @@ function starteJetzt(ab) {
  * @param {"beendet"|"ton"|"ansage"} grund  „ton“/„ansage“: Fahrmodus unterbrochen (Codex R20 Nr. 1, R21 Nr. 5).
  */
 function zeigeAbschluss(grund = "beendet") {
+  // Wo lag „Sanft beenden“? Dort darf gleich kein Abschluss-Knopf erscheinen (Doppeltippen).
+  // Nur wenn er wirklich zu sehen war – im Fahrmodus ist er unsichtbar (Codex R34 Nr. 1)
+  const sanftKnopf = $("#sanft-beenden");
+  const sanft = sanftKnopf.getBoundingClientRect();
+  const sichtbar = sanft.height > 0 && getComputedStyle(sanftKnopf).visibility !== "hidden";
+  const grenzeUnten = sichtbar ? sanft.top : Infinity;
   zustand.laeuft = false;
   cancelAnimationFrame(zustand.bild);
   ton.stoppeSanft();
   stimme.stoppe();
+  stoppeVibration();
   // Unterbrochen: kein Abschluss-Satz, alles still (Codex R21 Nr. 6). Sonst: ein letzter Satz.
   if (grund === "beendet") begleitung.abschluss();
   else begleitung.stoppe();
@@ -485,7 +610,7 @@ function zeigeAbschluss(grund = "beendet") {
   $("#abschluss").hidden = false;
   const kurz = zustand.ende < Infinity; // kurze Übung (Bauschritt 8)
   const fahrt = zustand.uebung?.art === "fahrt"; // Fahrmodus (Bauschritt 9): wieder normal hell
-  delete document.documentElement.dataset.fahrt;
+  fahrtAnsicht(false); // weich, nicht schlagartig (Bauschritt 11)
   const unterbrochen = fahrt && grund !== "beendet";
   $("#abschluss-frage").textContent = unterbrochen
     ? grund === "ansage"
@@ -498,6 +623,8 @@ function zeigeAbschluss(grund = "beendet") {
     : kurz ? "Noch einmal" : PHASEN[1].name === "atmen" ? "Noch eine Runde atmen" : "Noch eine Runde";
   $("#abschluss-nochmal").hidden = fahrt && !unterbrochen;
   $("#abschluss-hilfe").hidden = kurz || fahrt;
+  zustand.grenzeUnten = grenzeUnten;
+  halteAbschlussFrei(grenzeUnten);
   $("#abschluss-frage").focus({ preventScroll: true });
 }
 
@@ -536,10 +663,11 @@ export function verlasse() {
   ton.stoppeSanft();
   stimme.stoppe();
   begleitung.stoppe();
+  stoppeVibration();
   gibWachSperreFrei();
   $("#akut-unten").hidden = true;
   delete document.documentElement.dataset.ablauf;
-  delete document.documentElement.dataset.fahrt;
+  fahrtAnsicht(false, true);
 }
 
 /** Läuft gerade ein Ablauf (Phasen 1–4)? */
@@ -555,8 +683,35 @@ export function richteEin() {
   // Ohne Ereignis-Objekt: zeigeAbschluss erwartet einen Grund (Codex R22 Nr. 1 – sonst fehlte S1)
   $("#sanft-beenden").addEventListener("click", () => zeigeAbschluss());
   // Fahrmodus: die ganze dunkle Fläche beendet ihn sanft (ein Tipp, ohne Hinsehen)
-  $("#fahrt-stopp").addEventListener("click", () => {
-    if (zustand.laeuft) zeigeAbschluss();
+  // Anlaufzeit: Fingertipps zählen erst nach 0,8 s – ein zitternder zweiter Tipp auf „Fahrmodus
+  // starten“ beendet ihn nicht gleich wieder. Tastatur und Schaltersteuerung (detail 0) wirken immer.
+  // Nur ein Fingertipp nahe der Stelle des Start-Tipps zählt in der Anlaufzeit nicht (Codex R33 Nr. 1).
+  $("#fahrt-stopp").addEventListener("click", (e) => {
+    if (!zustand.laeuft || document.documentElement.dataset.fahrt !== "an") return;
+    const s = zustand.fahrtStartTipp;
+    const doppeltipp =
+      e.detail > 0 &&
+      s &&
+      performance.now() - zustand.fahrtSeit < FAHRT_ANLAUF &&
+      Math.hypot(e.clientX - s.x, e.clientY - s.y) <= ANLAUF_NAEHE;
+    if (doppeltipp) return;
+    zeigeAbschluss();
+  });
+  // Letzten Fingertipp merken (nur Lage und Zeit, nur im Arbeitsspeicher) – für die Anlaufzeit oben
+  document.addEventListener(
+    "click",
+    (e) => {
+      zustand.letzterTipp = e.detail > 0 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
+    },
+    true,
+  );
+  $("#fahrt-stopp").addEventListener("transitionend", (e) => {
+    if (e.propertyName === "opacity") raeumeFahrtFlaecheAuf();
+  });
+  // Bildschirm gedreht oder Höhe geändert, während der Abschluss steht: Lage neu messen (Codex R33 Nr. 3)
+  window.addEventListener("resize", () => {
+    // Die alte Lage von „Sanft beenden“ gilt nach dem Drehen nicht mehr (Codex R34 Nr. 1)
+    if (!$("#abschluss").hidden && !$("#akut").hidden) halteAbschlussFrei(Infinity);
   });
   $("#abschluss-ruhiger").addEventListener("click", () => {
     location.hash = zustand.uebung && zustand.uebung.art !== "fahrt" ? "#ueben" : "#start";
@@ -582,6 +737,7 @@ export function richteEin() {
       ton.pausiere(); // auch auf dem Abschluss-Bildschirm, wenn der Klang noch ausklingt (Codex R8 Nr. 4)
     } else {
       setzeFort();
+      if (performance.now() >= zustand.fahrtAusBis) raeumeFahrtFlaecheAuf(); // Codex R33 Nr. 2
     }
   });
   // Nach einer Unterbrechung setzt der Klang an der Stelle des Atemkreises wieder an (kein Sprung).

@@ -19,7 +19,7 @@
 
 // Präfix schützt Ablagen anderer Seiten derselben Adresse (z. B. des Technik-Tests).
 const PRAEFIX = "ruhepol-";
-const VERSION = `${PRAEFIX}s10-v1`;
+const VERSION = `${PRAEFIX}s11-v1`;
 // Liegt erst in der Ablage, wenn alle Dateien drin sind – die App liest daran „startklar“ ab.
 const MARKE = "./offline-bereit";
 const DATEIEN = [

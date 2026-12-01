@@ -576,6 +576,22 @@
       </fieldset>
     </section>
 
+    <!-- Bauschritt 11: nur auf Geräten, die vibrieren können (das iPhone kann es in Web-Apps nicht).
+         Die ganze Zeile ist die Tippfläche. -->
+    <section class="abschnitt" id="vibration-abschnitt" aria-labelledby="vi-label" hidden>
+      <h2 id="vi-label" class="label">Vibration</h2>
+      <div class="zeilen">
+        <label class="zeile vibration-zeile">
+          <span class="zeile-text">
+            <span class="zeile-titel" id="vibration-titel">Vibration im Atemtakt</span>
+            <span class="zeile-neben" id="vibration-neben">Ein sanfter Puls beim Ein- und Ausatmen. Im Fahrmodus nie.</span>
+          </span>
+          <span class="schalter"><input type="checkbox" id="vibration-an" aria-labelledby="vibration-titel" aria-describedby="vibration-neben"></span>
+        </label>
+      </div>
+      <p class="sicherung-status" id="vibration-meldung" role="status"></p>
+    </section>
+
     <section class="abschnitt" aria-labelledby="sp-label">
       <h2 id="sp-label" class="label">Speicher</h2>
       <div class="flaeche" id="speicher-kasten" data-zustand="pruefung">

@@ -19,6 +19,11 @@
                     nie während der Benutzung (siehe Abschnitt 4).
     5. Hilfe-Knopf: Platz unter dem Inhalt richtet sich nach seiner echten Höhe
                     (große Schrift → Knopf bricht um → mehr Platz, nichts wird verdeckt).
+    6. Vibration (Bauschritt 11): Schalter in den Einstellungen, nur wo das Gerät vibrieren kann.
+  Doppeltippen (Bauschritt 11): kein allgemeiner Klickschutz – er kann gewollte Tipps nie sicher von
+  versehentlichen unterscheiden (Codex R31/R32 Nr. 1). Stattdessen gezielt in js/akut.js: Die Knöpfe
+  des Abschlusses liegen nie dort, wo danach der Notfallknopf erscheint, und die Stopp-Fläche des
+  Fahrmodus hat eine kurze Anlaufzeit.
 
   Ton: Vor jedem Abspielen  navigator.audioSession.type = "playback"  (Ergebnis iPhone-Test
   Bauschritt 1) – das erledigt js/ton.js.
@@ -33,9 +38,10 @@ import * as ueben from "./ueben.js";
 import * as fahrt from "./fahrt.js";
 import * as sicherung from "./sicherung.js";
 import { waermeVor } from "./ton.js";
+import * as einst from "./einstellungen.js";
 
 // Muss zu VERSION in sw.js passen. Hochzählen, wenn sich eine Datei ändert.
-const BUILD = "s10-v1";
+const BUILD = "s11-v1";
 
 const ANSICHTEN = ["start", "ueben", "fahrt", "akut", "koffer", "einstellungen", "hilfe"];
 const FARBWELTEN = {
@@ -78,7 +84,7 @@ function zeigeAnsicht({ fokus }) {
   // Für Vorlesen (VoiceOver): nach einem Wechsel die Überschrift ansagen.
   if (fokus) {
     // Fahrmodus: Fokus direkt auf die Stopp-Fläche, damit VoiceOver sie sofort ansagt (Codex R20 Nr. 5)
-    const ziel = name === "akut" && document.documentElement.dataset.fahrt ? $("#fahrt-stopp") : $(`#${name} h1`);
+    const ziel = name === "akut" && document.documentElement.dataset.fahrt === "an" ? $("#fahrt-stopp") : $(`#${name} h1`);
     ziel?.focus({ preventScroll: true });
   }
 
@@ -90,6 +96,7 @@ function zeigeAnsicht({ fokus }) {
   if (name === "fahrt") fahrt.zeigeSeite();
   if (name === "einstellungen") {
     zeigeFarbwahl();
+    zeigeVibration();
     pruefeSpeicher();
     sicherung.zeigeSeite(); // Sicherungsdatei schon vor dem Tipp bereitlegen (Bauschritt 10)
   }
@@ -340,10 +347,21 @@ function beobachteHilfeKnopf() {
   if ("ResizeObserver" in window) new ResizeObserver(setze).observe(knopf);
 }
 
+/* ---------------- 6. Vibration (Bauschritt 11) ---------------- */
+
+function zeigeVibration() {
+  const abschnitt = $("#vibration-abschnitt");
+  const schalter = $("#vibration-an");
+  if (!abschnitt || !schalter) return; // ältere Seite aus dem Zwischenspeicher: nie etwas kippen (Codex R31 Nr. 5)
+  const moeglich = einst.vibrationMoeglich();
+  abschnitt.hidden = !moeglich;
+  if (moeglich) schalter.checked = einst.vibration();
+}
+
 /* ---------------- Start ---------------- */
 
 function start() {
-  $("#version-zeile").textContent = `Ruhepol · Bauschritt 10 · ${BUILD}`;
+  $("#version-zeile").textContent = `Ruhepol · Bauschritt 11 · ${BUILD}`;
 
   akut.richteEin();
   koffer.richteEin();
@@ -388,6 +406,14 @@ function start() {
     });
   }
   $("#hilfe-pill").addEventListener("click", hilfeKnopfGetippt);
+  // Optional: fehlt der Schalter (ältere Seite aus dem Zwischenspeicher), läuft alles andere weiter
+  $("#vibration-an")?.addEventListener("change", (e) => {
+    const ok = einst.setzeVibration(e.target.checked);
+    const meldung = $("#vibration-meldung");
+    if (meldung) meldung.textContent = ok
+      ? ""
+      : "Das Gerät lässt gerade nichts speichern. Die Einstellung gilt nur bis zum Schließen.";
+  });
 
   beobachteHilfeKnopf();
   window.addEventListener("hashchange", () => zeigeAnsicht({ fokus: true }));

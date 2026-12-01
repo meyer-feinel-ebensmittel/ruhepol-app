@@ -7,6 +7,7 @@
     ruhepol-klang        Naturklang: "regen" (Standard) | "meer" | "wald"   (liest js/ton.js)
     ruhepol-lautstaerke  Klang-Lautstärke in dB um den Grundwert: −6 … +6, Standard 0
     ruhepol-ablauf       Reihenfolge und Dauer von Atmen und Erden (JSON, siehe ABLAUF_STANDARD)
+    ruhepol-vibration    Vibration im Atemtakt: "an" (Standard) | "aus" – nur, wo das Gerät vibrieren kann
 
   Jeder Wert wird beim Lesen geprüft. Unbekannte oder kaputte Werte gelten nicht – dann gilt still
   die Grundeinstellung. Lässt das Gerät nichts speichern (privates Fenster), gilt sie ebenfalls.
@@ -39,6 +40,7 @@ const S = {
   klang: "ruhepol-klang",
   laut: "ruhepol-lautstaerke",
   ablauf: "ruhepol-ablauf",
+  vibration: "ruhepol-vibration",
 };
 
 function lies(schluessel) {
@@ -110,6 +112,25 @@ export function lautstaerke() {
 export function setzeLautstaerke(db) {
   const n = Math.round(Number(db));
   return Number.isFinite(n) && n >= LAUT_MIN && n <= LAUT_MAX && schreibe(S.laut, String(n));
+}
+
+/* ---------------- Vibration im Atemtakt (Bauschritt 11) ---------------- */
+
+/* Nur auf Geräten mit navigator.vibrate (z. B. Android). Safari auf dem iPhone kennt es nicht –
+   dort erscheint der Schalter gar nicht. Standard: an. Gilt nie im Fahrmodus (js/akut.js).
+   Nicht Teil des Koffers: Grundeinstellung und Sicherung lassen sie unberührt. */
+export function vibrationMoeglich() {
+  return typeof navigator.vibrate === "function";
+}
+let vibrationSitzung = null; // gilt bis zum Schließen, falls das Gerät nichts speichern lässt
+export function vibration() {
+  return vibrationSitzung ?? lies(S.vibration) !== "aus";
+}
+/** Ergebnis: dauerhaft gespeichert? (Die Wahl gilt in jedem Fall bis zum Schließen.) */
+export function setzeVibration(an) {
+  if (typeof an !== "boolean") return false;
+  vibrationSitzung = an;
+  return schreibe(S.vibration, an ? "an" : "aus");
 }
 
 /* ---------------- Ablauf und Dauer ---------------- */
