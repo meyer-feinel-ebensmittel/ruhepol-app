@@ -57,10 +57,38 @@ function pruefeKlang(neu = false) {
   });
 }
 
+const TEXT_NICHT_WACH = "Dieses Gerät lässt Ruhepol den Bildschirm gerade nicht anhalten. Stell vor der Fahrt die automatische Sperre aus: Einstellungen › Anzeige & Helligkeit › Automatische Sperre › Nie. Sonst verstummt Ruhepol, sobald der Bildschirm ausgeht.";
+let wachNr = 0;
+
+/**
+ * Kann das Gerät den Bildschirm wach halten? Einmal kurz anfragen und sofort zurückgeben (Codex R37 Nr. 2).
+ * Nein oder abgelehnt (z. B. Stromsparmodus) → Hinweis vor der Fahrt, auch für VoiceOver.
+ */
+async function pruefeWach() {
+  const hinweis = $("#fahrt-wach");
+  if (!hinweis) return;
+  const nr = ++wachNr;
+  let moeglich = false;
+  if ("wakeLock" in navigator) {
+    try {
+      const probe = await navigator.wakeLock.request("screen");
+      moeglich = true;
+      // Läuft schon ein Ablauf, gehört ihm eine eigene Sperre – diese Probe stört sie nicht
+      probe.release().catch(() => {});
+    } catch {
+      moeglich = false;
+    }
+  }
+  if (nr !== wachNr) return;
+  const text = moeglich ? "" : TEXT_NICHT_WACH;
+  if (hinweis.textContent !== text) hinweis.textContent = text;
+}
+
 /** Beim Öffnen der Seite: Adresse für den Kurzbefehl zeigen (ohne Zusätze wie ?…), Klang prüfen. */
 export function zeigeSeite() {
   $("#fahrt-adresse").textContent = `${location.origin}${location.pathname}#fahrt`;
   pruefeKlang();
+  pruefeWach();
 }
 
 function starte() {

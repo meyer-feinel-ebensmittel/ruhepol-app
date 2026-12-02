@@ -252,7 +252,11 @@ async function pruefe(text) {
   }
   if (!roh || typeof roh !== "object" || roh.format !== FORMAT) return "Das ist keine Ruhepol-Sicherung.";
   if (roh.version !== VERSION) return "Diese Sicherung stammt aus einer anderen Version von Ruhepol.";
-  const e = roh.einstellungen && typeof roh.einstellungen === "object" ? roh.einstellungen : {};
+  // Ohne Einstellungen ist die Datei unvollständig – nicht halb einlesen (Codex R44 Nr. 3)
+  if (!roh.einstellungen || typeof roh.einstellungen !== "object" || Array.isArray(roh.einstellungen)) {
+    return "Diese Sicherung ist unvollständig. Es wurde nichts geändert.";
+  }
+  const e = roh.einstellungen;
   const laut = Number.isInteger(e.lautstaerke) && e.lautstaerke >= einst.LAUT_MIN && e.lautstaerke <= einst.LAUT_MAX
     ? e.lautstaerke
     : null;
@@ -265,8 +269,11 @@ async function pruefe(text) {
     ablauf: einst.pruefeAblauf(e.ablauf),
     farbwelt: s.farbwelt ? aus(e.farbwelt, s.farbwelt.namen) : null,
   };
+  // Das Feld muss da sein: fehlt es, ist die Datei unvollständig – nie deshalb die jetzige Aufnahme
+  // löschen (Codex R36 Nr. 4). „Keine Aufnahme“ steht in Ruhepol-Sicherungen immer als null drin.
+  if (!("aufnahme" in roh)) return "Diese Sicherung ist unvollständig. Es wurde nichts geändert.";
   let aufnahme = null;
-  if (roh.aufnahme !== null && roh.aufnahme !== undefined) {
+  if (roh.aufnahme !== null) {
     const a = roh.aufnahme;
     const typ = typeof a?.typ === "string" && a.typ.length <= 80 && AUDIO_TYP.test(a.typ) ? a.typ : null;
     if (!typ) return "Die Aufnahme in der Sicherung hat kein erlaubtes Format. Es wurde nichts geändert.";

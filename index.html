@@ -64,7 +64,7 @@
       <h2 class="erststart-titel" id="erststart-titel">Gut zu wissen</h2>
       <p>Ruhepol begleitet und beruhigt. Es ersetzt keine ärztliche Behandlung und keine Therapie.</p>
       <p>Neue oder ungewohnte körperliche Beschwerden – etwa Brustschmerz oder Atemnot – lass bitte zuerst ärztlich abklären. Bei Gefahr: Notruf 112.</p>
-      <p>Alles, was du in Ruhepol einstellst oder aufnimmst, bleibt auf diesem Gerät.</p>
+      <p>Alles, was du in Ruhepol einstellst oder aufnimmst, bleibt auf diesem Gerät – außer du sicherst deinen Koffer selbst als Datei.</p>
       <p class="erststart-tipp" id="erststart-tipp" hidden><strong>Tipp:</strong> Leg Ruhepol auf deinen Home-Bildschirm. Dann ist es mit einem Tipp da. Tippe in Safari auf „Teilen“ und dann auf „Zum Home-Bildschirm“.</p>
       <button class="pill pill-rand" id="erststart-ok" type="button">Verstanden</button>
     </section>
@@ -153,6 +153,9 @@
     <!-- Statusbereich immer vorhanden (leer, wenn alles bereit ist): Änderungen sagt VoiceOver an -->
     <p class="fahrt-hinweis fahrt-status" id="fahrt-klang" role="status"></p>
     <p class="fahrt-hinweis">Starte, beende und starte neu nur im Stand. Häng dein iPhone vorher in die Halterung. Zum Beenden tippst du irgendwo auf den dunklen Bildschirm. Fällt der Ton aus, hält der Fahrmodus an und wartet, bis du im Stand neu startest.</p>
+    <p class="fahrt-hinweis">Ruhepol hält den Bildschirm dabei an, wenn das Gerät es erlaubt. Geht er doch aus, etwa im Stromsparmodus, verstummt Ruhepol. Auch dann hält der Fahrmodus an und wartet auf einen Neustart im Stand.</p>
+    <!-- Codex R37 Nr. 2: vorher sagen, wenn das Gerät den Bildschirm nicht anlassen kann (js/fahrt.js) -->
+    <p class="fahrt-hinweis fahrt-wach" id="fahrt-wach" role="status"></p>
 
     <details class="fahrt-anleitung">
       <summary>
@@ -642,7 +645,10 @@
   </main>
 
   <!-- ============ Ansicht: Hilfe ============ -->
-  <main class="ansicht" id="hilfe" data-ansicht="hilfe" aria-labelledby="hilfe-titel" hidden>
+  <!-- Ohne „hidden“ (Codex R38 Nr. 2): Läuft weder Skript noch Stylesheet, bleibt die Liste mit den
+       Rufnummern trotzdem erreichbar – der Hilfe-Knopf springt zu ihr. Das Skript blendet sie beim
+       Start aus (app.js, zeigeAnsicht); sie steht unter der Startansicht, also außerhalb des Bildes. -->
+  <main class="ansicht" id="hilfe" data-ansicht="hilfe" aria-labelledby="hilfe-titel">
     <a class="zurueck" href="#start">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
       Zurück

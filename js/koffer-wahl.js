@@ -107,6 +107,10 @@ async function schalteProbe() {
     zeigeProbe(false);
     return;
   }
+  if (ton.probeGesperrt()) {
+    melde("Während einer Aufnahme spielt keine Probe.");
+    return;
+  }
   zeigeProbe(true);
   const ok = await ton.probe(); // im Tipp aufgerufen: iOS gibt den Ton frei
   if (!ok) {

@@ -175,15 +175,22 @@ const zustand = {
   letzterTipp: null,  // { x, y, t } des letzten Fingertipps (Anlaufzeit, Codex R33 Nr. 1)
   fahrtAusBis: 0,     // bis wann (ms) die Fläche ausblendet
   grenzeUnten: Infinity, // Oberkante von „Sanft beenden“ beim letzten Abschluss
+  abschlussGrund: "beendet", // warum der letzte Ablauf endete (Codex R38 Nr. 3)
   wachSperre: null,
   wachAnfrage: false,
+  wachNochmal: false, // während einer laufenden Anfrage erneut gewünscht
 };
 
 /* ---------------- Bildschirm wach halten ---------------- */
 
 /** Nur eine Anfrage zugleich. Kommt die Zusage erst nach dem Ende des Ablaufs, sofort zurückgeben. */
 async function holeWachSperre() {
-  if (!("wakeLock" in navigator) || zustand.wachSperre || zustand.wachAnfrage) return;
+  if (!("wakeLock" in navigator) || zustand.wachSperre) return;
+  // Läuft noch eine Anfrage, diese vormerken – sie wird nachgeholt, wenn die alte endet (Codex R45 Nr. 2)
+  if (zustand.wachAnfrage) {
+    zustand.wachNochmal = true;
+    return;
+  }
   const lauf = zustand.lauf;
   zustand.wachAnfrage = true;
   try {
@@ -195,11 +202,26 @@ async function holeWachSperre() {
     zustand.wachSperre = sperre;
     sperre.addEventListener("release", () => {
       if (zustand.wachSperre === sperre) zustand.wachSperre = null;
+      // Vom Gerät entzogen, obwohl Ruhepol sichtbar weiterläuft: erneut anfragen (Codex R39 Nr. 4).
+      // Im Hintergrund nicht – dort holt setzeFort() sie beim Zurückkommen.
+      if (zustand.laeuft && !zustand.pausiert && zustand.lauf === lauf && document.visibilityState === "visible") {
+        setTimeout(() => {
+          // beim Ausführen erneut prüfen: derselbe Ablauf, sichtbar, nicht pausiert (Codex R44 Nr. 4)
+          if (zustand.laeuft && !zustand.pausiert && zustand.lauf === lauf && document.visibilityState === "visible") holeWachSperre();
+        }, 1000);
+      }
     });
   } catch {
     // z. B. Stromsparmodus: Ablauf läuft trotzdem
   } finally {
     zustand.wachAnfrage = false;
+    // Läuft inzwischen ein neuer Ablauf oder wurde während der Anfrage eine neue vorgemerkt (Rückkehr
+    // in die App), einmal neu anfragen (Codex R42 Nr. 2, R43 Nr. 2, R45 Nr. 2). Im finally, weil ein
+    // Zweig mit „return“ endet.
+    const vorgemerkt = zustand.wachNochmal;
+    zustand.wachNochmal = false;
+    if ((vorgemerkt || zustand.lauf !== lauf) && zustand.laeuft && !zustand.pausiert && !zustand.wachSperre
+        && document.visibilityState === "visible") holeWachSperre();
   }
 }
 
@@ -530,9 +552,11 @@ function starteJetzt(ab) {
   if (mitAnkommen && stufe !== "aus" && eigene && art !== "fahrt") {
     // Die eigene Aufnahme spricht das Ankommen (js/stimme.js), danach begleitet die Frauenstimme.
     begleitung.beginne(stufe, { mitAnkommen: false, fahrt: art === "fahrt" });
-    const art = stimme.spieleImAblauf(); // "spielt" | "wartet" | "aus"
-    ton.unterStimme(art === "spielt");
-    if (art === "spielt") {
+    // Eigener Name: „art“ ist oben schon die Art der Übung. Derselbe Name hier hat seit s9-v1 den
+    // Start mit eigener Aufnahme abbrechen lassen (Abnahme Bauschritt 12, ReferenceError).
+    const wiedergabe = stimme.spieleImAblauf(); // "spielt" | "wartet" | "aus"
+    ton.unterStimme(wiedergabe === "spielt");
+    if (wiedergabe === "spielt") {
       zeigeStimmLabel();
       zustand.dauern[0] = Math.max(ANKOMMEN.dauer, Math.ceil(stimme.dauer()) + RUHE_NACH_STIMME);
       $("#akut").dataset.mitStimme = "ja";
@@ -585,7 +609,8 @@ function starteJetzt(ab) {
 
 /** „Sanft beenden“: Ton läuft bis zur nächsten Stille aus, dann die Abschluss-Frage. */
 /**
- * @param {"beendet"|"ton"|"ansage"} grund  „ton“/„ansage“: Fahrmodus unterbrochen (Codex R20 Nr. 1, R21 Nr. 5).
+ * @param {"beendet"|"ton"|"ansage"|"bildschirm"} grund  sonst „beendet“: Fahrmodus unterbrochen
+ *   (Codex R20 Nr. 1, R21 Nr. 5; „bildschirm“: R36 Nr. 2).
  */
 function zeigeAbschluss(grund = "beendet") {
   // Wo lag „Sanft beenden“? Dort darf gleich kein Abschluss-Knopf erscheinen (Doppeltippen).
@@ -595,6 +620,7 @@ function zeigeAbschluss(grund = "beendet") {
   const sichtbar = sanft.height > 0 && getComputedStyle(sanftKnopf).visibility !== "hidden";
   const grenzeUnten = sichtbar ? sanft.top : Infinity;
   zustand.laeuft = false;
+  zustand.abschlussGrund = grund;
   cancelAnimationFrame(zustand.bild);
   ton.stoppeSanft();
   stimme.stoppe();
@@ -615,7 +641,9 @@ function zeigeAbschluss(grund = "beendet") {
   $("#abschluss-frage").textContent = unterbrochen
     ? grund === "ansage"
       ? "Fahrmodus unterbrochen – die Ansage zum Anhalten ließ sich nicht abspielen. Starte ihn neu, wenn du stehst."
-      : "Fahrmodus unterbrochen – der Ton ist aus. Starte ihn neu, wenn du stehst."
+      : grund === "bildschirm"
+        ? "Fahrmodus unterbrochen – der Bildschirm war aus. Starte ihn neu, wenn du stehst."
+        : "Fahrmodus unterbrochen – der Ton ist aus. Starte ihn neu, wenn du stehst."
     : fahrt ? "Fahrmodus beendet." : kurz ? "Übung beendet." : "Wie geht es dir jetzt?";
   $("#abschluss-ruhiger").textContent = fahrt ? "Zurück zum Start" : kurz ? "Zurück zu den Übungen" : "Etwas ruhiger";
   $("#abschluss-nochmal").textContent = unterbrochen
@@ -642,6 +670,12 @@ function setzeFort() {
   if (!zustand.laeuft || !zustand.pausiert) return;
   const jetzt = performance.now();
   zustand.pausiert = false;
+  // Fahrmodus: Im Hintergrund war Ruhepol stumm, auch die Ansage zum Anhalten. Nicht still
+  // weiterlaufen, sondern anhalten und auf einen Neustart im Stand warten (Codex R36 Nr. 2).
+  if (zustand.uebung?.art === "fahrt") {
+    zeigeAbschluss("bildschirm");
+    return;
+  }
   zustand.aktivSeit = jetzt;
   zustand.atemAnker = jetzt;
   zustand.atemWort = "";
@@ -721,7 +755,9 @@ export function richteEin() {
     // Fahrmodus (nach einer Unterbrechung): von vorn, mit Stimme
     // Fahrmodus ohne bereiten Klang: nicht direkt neu starten, sondern über die Fahrmodus-Seite
     // mit derselben Klangprüfung wie beim ersten Start (Codex R24 Nr. 3)
-    if (zustand.uebung?.art === "fahrt" && !ton.klangDa()) {
+    // Nach „Bildschirm war aus“ ebenso: dort prüft die Seite erneut, ob er anbleiben kann (Codex R38 Nr. 3)
+    // Seit Codex R41 Nr. 3: jeder Neustart nach einer Unterbrechung, damit alle Prüfungen erneut laufen
+    if (zustand.uebung?.art === "fahrt") {
       location.hash = "#fahrt";
       return;
     }

@@ -111,6 +111,10 @@
 
 /* „hidden“ blendet immer aus – auch wenn ein Bauteil display: flex/grid hat. */
 [hidden] { display: none !important; }
+/* Notanker (Codex R36 Nr. 1): Läuft das Skript nicht, öffnet der Hilfe-Knopf die Nummern trotzdem –
+   der Link #hilfe springt zur Liste, und sie wird ohne JavaScript sichtbar. Mit Skript ist sie dann
+   ohnehin die einzige sichtbare Ansicht. */
+main#hilfe[hidden]:target { display: flex !important; }
 
 html {
   /* Platz unten, damit der feste Hilfe-Knopf nie ein angesteuertes Element verdeckt.
@@ -1017,6 +1021,7 @@ ul.zeilen { list-style: none; margin: 0; padding: 0; }
    verschwindet „Der Klang wird vorbereitet.“, rutscht nichts darunter nach oben. */
 .fahrt-status { min-height: calc(13px * 1.5); }
 .fahrt-hinweis { margin: 10px 0 0; font-size: 13px; line-height: 1.5; color: var(--gedaempft); }
+.fahrt-wach:empty { margin: 0; } /* nur da, wenn das Gerät den Bildschirm nicht anlassen kann */
 .fahrt-anleitung { margin-top: 30px; border-top: 1px solid var(--linie); border-bottom: 1px solid var(--linie); }
 .fahrt-anleitung summary {
   display: flex;

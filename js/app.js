@@ -41,7 +41,7 @@ import { waermeVor } from "./ton.js";
 import * as einst from "./einstellungen.js";
 
 // Muss zu VERSION in sw.js passen. Hochzählen, wenn sich eine Datei ändert.
-const BUILD = "s11-v1";
+const BUILD = "s12-v1";
 
 const ANSICHTEN = ["start", "ueben", "fahrt", "akut", "koffer", "einstellungen", "hilfe"];
 const FARBWELTEN = {
@@ -52,6 +52,7 @@ const FARBWELTEN = {
 const SCHLUESSEL_FARBWELT = "ruhepol-farbwelt";
 // Diese Markierung legt sw.js erst ab, wenn ALLE Dateien in der Offline-Kopie liegen.
 const OFFLINE_MARKE = "./offline-bereit";
+const ABLAGE = `ruhepol-${BUILD}`; // Name der Ablage in sw.js (PRAEFIX + VERSION) – beide zusammen erhöhen
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -243,22 +244,98 @@ function beobachteErsteBedienung() {
 
 /* ---------------- 4. Offline-Kopie ---------------- */
 
-/** Liegt eine vollständige Offline-Kopie vor, und steuert sie diese Seite? */
+/**
+ * Liegt eine vollständige Offline-Kopie vor, und steuert sie diese Seite?
+ * Gezählt wird nur die Ablage genau dieser Version, nicht irgendeine (Codex R36 Nr. 1).
+ */
 async function offlineBereit() {
   if (!navigator.serviceWorker?.controller) return false;
   try {
-    return Boolean(await caches.match(OFFLINE_MARKE));
+    // Steuert noch eine ältere Version die Seite (die neue wartet), gilt deren Ablage – dann noch nicht „startklar“
+    if ((await steuerndeVersion()) !== ABLAGE) return false;
+    if (!(await caches.has(ABLAGE))) return false;
+    const ablage = await caches.open(ABLAGE);
+    const marke = await ablage.match(OFFLINE_MARKE);
+    if (!marke) return false;
+    // Die Marke nennt alle Dateien der Ablage – fehlt eine, gilt die Kopie nicht als startklar (Codex R37 Nr. 1)
+    const liste = await marke.json();
+    if (!Array.isArray(liste) || liste.length === 0) return false;
+    const fehlt = await fehlendeDateien(ablage, liste);
+    if (fehlt === null) return false;
+    if (fehlt.length === 0) return true;
+    // Beschädigt: bei Internet die fehlenden Dateien wieder ablegen (Codex R38 Nr. 1)
+    if (!(await repariere(ablage, fehlt))) return false;
+    const rest = await fehlendeDateien(ablage, liste);
+    return rest !== null && rest.length === 0;
   } catch {
     return false;
   }
 }
 
+/** Fragt den steuernden Service Worker nach seiner Version (ältere antworten nicht → null). */
+function steuerndeVersion() {
+  return new Promise((fertig) => {
+    const sw = navigator.serviceWorker.controller;
+    if (!sw) return fertig(null);
+    const kanal = new MessageChannel();
+    const frist = setTimeout(() => fertig(null), 1500);
+    kanal.port1.onmessage = (e) => { clearTimeout(frist); fertig(typeof e.data === "string" ? e.data : null); };
+    sw.postMessage("version", [kanal.port2]);
+  });
+}
+
+async function fehlendeDateien(ablage, liste) {
+  if (!liste.every((d) => typeof d === "string")) return null;
+  const da = await Promise.all(liste.map((d) => ablage.match(d)));
+  return liste.filter((_, i) => !da[i]);
+}
+
+/**
+ * Legt fehlende Dateien neu ab – nur, wenn der Server noch genau diese Version ausliefert, sonst
+ * kämen Dateien zweier Versionen zusammen. Hat der Server schon eine neuere, richtet der
+ * Service Worker sie ohnehin vollständig ein (Update-Suche).
+ */
+async function repariere(ablage, fehlt) {
+  if (!navigator.onLine) return false;
+  try {
+    if (!(await serverHatDieseVersion())) {
+      (await navigator.serviceWorker.getRegistration())?.update().catch(() => {});
+      return false;
+    }
+    const antworten = await Promise.all(fehlt.map((d) => fetch(new Request(d, { cache: "reload" }))));
+    // Nur echte Dateien: Status 200 und – außer bei der Startseite – keine HTML-Ersatzseite (Codex R44 Nr. 1)
+    const echt = (a, d) => a.status === 200 && !a.redirected
+      && (/(^\.\/$|\.html$)/.test(d) || !(a.headers.get("content-type") ?? "").includes("text/html"));
+    if (!antworten.every((a, i) => echt(a, fehlt[i]))) return false;
+    // Erst ablegen, wenn der Server auch nach dem Laden noch diese Version hat – sonst könnten die
+    // Dateien schon zu einer neueren gehören (Codex R39 Nr. 2)
+    if (!(await serverHatDieseVersion())) return false;
+    await Promise.all(fehlt.map((d, i) => ablage.put(d, antworten[i])));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function serverHatDieseVersion() {
+  const sw = await fetch("sw.js", { cache: "no-store" });
+  return sw.ok && (await sw.text()).includes("`${PRAEFIX}" + BUILD + "`");
+}
+
+let statusNr = 0; // nur die jüngste Prüfung darf die Anzeige setzen (Codex R43 Nr. 1)
+
 async function zeigeOfflineStatus() {
   const el = $("#offline-status");
+  const nr = ++statusNr;
   if (!("serviceWorker" in navigator)) {
     el.textContent = "Dieses Gerät kann keine Offline-Kopie anlegen. Ruhepol braucht hier Internet.";
     el.dataset.zustand = "nicht-moeglich";
-  } else if (await offlineBereit()) {
+    return;
+  }
+  const steuernd = navigator.serviceWorker.controller;
+  const bereit = await offlineBereit();
+  if (nr !== statusNr) return; // inzwischen neuere Prüfung
+  if (bereit && navigator.serviceWorker.controller === steuernd) {
     el.textContent = "Startet sofort. Auch ohne Internet.";
     el.dataset.zustand = "bereit";
   } else {
@@ -276,7 +353,7 @@ async function zeigeOfflineStatus() {
       auch nicht, wenn ein zweites Fenster der App das Update freigibt.
     - Während die App offen ist, wird nach Updates gesucht und vollständig abgelegt.
 */
-let bedient = false;
+let bedient = Boolean(window.__ruhepolFruehBedient); // auch ein Tipp vor dem Laden zählt (Codex R47 Nr. 1)
 
 function merkeBedienung() {
   // "click" dazu: VoiceOver und Schaltersteuerung lösen oft nur ein click aus (Befund Codex Runde 4, Nr. 6).
@@ -308,7 +385,11 @@ async function richteOfflineKopieEin() {
       return;
     }
     // Schutz direkt vor dem Neuladen: nie, wenn schon getippt wurde oder ein Ablauf läuft.
-    if (bedient || document.documentElement.dataset.ablauf === "laeuft") return;
+    // Die Seite bleibt dann offen – aber die Offline-Meldung muss zum neuen Worker passen (Codex R42 Nr. 3).
+    if (bedient || document.documentElement.dataset.ablauf === "laeuft") {
+      zeigeOfflineStatus();
+      return;
+    }
     try {
       if (sessionStorage.getItem("ruhepol-neu-geladen") === BUILD) return; // Schleifenschutz
       sessionStorage.setItem("ruhepol-neu-geladen", BUILD);
@@ -361,7 +442,12 @@ function zeigeVibration() {
 /* ---------------- Start ---------------- */
 
 function start() {
-  $("#version-zeile").textContent = `Ruhepol · Bauschritt 11 · ${BUILD}`;
+  // Zuerst der Notfallknopf (Codex R39 Nr. 1) – ab hier reagiert er selbst
+  $("#ruhe-knopf").addEventListener("click", ruheKnopfGetippt);
+  // Ton-Kontext schon beim Berühren anlegen – der Start beim Loslassen bleibt schnell (Bauschritt 5).
+  $("#ruhe-knopf").addEventListener("pointerdown", waermeVor, { passive: true });
+  window.__ruhepolBereit = true;
+  $("#version-zeile").textContent = `Ruhepol · Bauschritt 12 · ${BUILD}`;
 
   akut.richteEin();
   koffer.richteEin();
@@ -393,9 +479,6 @@ function start() {
   });
   // Nach dem Speichern einer Aufnahme erneut um dauerhaften Speicher bitten.
   document.addEventListener("ruhepol-gespeichert", () => pruefeSpeicher());
-  $("#ruhe-knopf").addEventListener("click", ruheKnopfGetippt);
-  // Ton-Kontext schon beim Berühren anlegen – der Start beim Loslassen bleibt schnell (Bauschritt 5).
-  $("#ruhe-knopf").addEventListener("pointerdown", waermeVor, { passive: true });
 
   for (const feld of document.querySelectorAll('input[name="farbwelt"]')) {
     feld.addEventListener("change", () => {
@@ -418,6 +501,12 @@ function start() {
   beobachteHilfeKnopf();
   window.addEventListener("hashchange", () => zeigeAnsicht({ fokus: true }));
   zeigeAnsicht({ fokus: false });
+  // Wurde der Notfallknopf getippt, bevor die App geladen war: jetzt starten (Codex R39 Nr. 1).
+  // Gibt das iPhone den Ton dafür nicht frei, holt ein Tipp in den Ablauf ihn zurück (akut.js).
+  // Nur, solange noch die Startansicht gewählt ist – wer inzwischen „Hilfe“ geöffnet hat, bleibt dort (Codex R40 Nr. 2)
+  const frueh = window.__ruhepolFrueherTipp;
+  window.__ruhepolFrueherTipp = false;
+  if (frueh && (location.hash === "" || location.hash === "#start")) ruheKnopfGetippt();
 
   // Speicher: beim Öffnen und nach der ersten Bedienung erneut um die Zusage bitten
   // (Safari wertet echte Nutzung aus).

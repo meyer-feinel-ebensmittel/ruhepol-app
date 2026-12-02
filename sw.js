@@ -19,7 +19,7 @@
 
 // Präfix schützt Ablagen anderer Seiten derselben Adresse (z. B. des Technik-Tests).
 const PRAEFIX = "ruhepol-";
-const VERSION = `${PRAEFIX}s11-v1`;
+const VERSION = `${PRAEFIX}s12-v1`;
 // Liegt erst in der Ablage, wenn alle Dateien drin sind – die App liest daran „startklar“ ab.
 const MARKE = "./offline-bereit";
 const DATEIEN = [
@@ -67,16 +67,18 @@ self.addEventListener("install", (event) => {
       // cache: "reload" = frisch vom Server, nicht aus dem Zwischenspeicher des Browsers.
       // Scheitert eine Datei, scheitert alles – dann gibt es auch keine Marke.
       await ablage.addAll(DATEIEN.map((d) => new Request(d, { cache: "reload" })));
-      await ablage.put(MARKE, new Response("bereit", { headers: { "Content-Type": "text/plain" } }));
+      // Die Marke nennt alle Dateien – die App prüft damit, ob die Ablage noch vollständig ist (Codex R37 Nr. 1)
+      await ablage.put(MARKE, new Response(JSON.stringify(DATEIEN), { headers: { "Content-Type": "application/json" } }));
     })(),
   );
 });
 
 // Die App gibt das Zeichen, wenn ein ruhiger Moment ist. Nur Nachrichten der eigenen Seiten.
 self.addEventListener("message", (event) => {
-  if (event.data === "uebernehmen" && event.source?.url?.startsWith(self.registration.scope)) {
-    self.skipWaiting();
-  }
+  if (!event.source?.url?.startsWith(self.registration.scope)) return;
+  if (event.data === "uebernehmen") self.skipWaiting();
+  // Welche Version steuert die Seite? Die App zeigt „startklar“ nur, wenn es ihre ist (Codex R41 Nr. 1)
+  if (event.data === "version" && event.ports?.[0]) event.ports[0].postMessage(VERSION);
 });
 
 self.addEventListener("activate", (event) => {
@@ -97,12 +99,16 @@ self.addEventListener("fetch", (event) => {
 
   event.respondWith(
     (async () => {
-      const ablage = await caches.open(VERSION);
-      // Aufruf der App selbst (auch mit #… oder ?…): immer die abgelegte Startseite.
-      if (anfrage.mode === "navigate") {
-        return (await ablage.match("./index.html")) ?? fetch(anfrage);
+      let treffer;
+      try {
+        const ablage = await caches.open(VERSION);
+        // Aufruf der App selbst (auch mit #… oder ?…): immer die abgelegte Startseite.
+        treffer = anfrage.mode === "navigate"
+          ? await ablage.match("./index.html")
+          : await ablage.match(anfrage, { ignoreSearch: true });
+      } catch {
+        treffer = undefined; // Speicherfehler: dann wie ohne Ablage übers Netz (Codex R37 Nr. 3)
       }
-      const treffer = await ablage.match(anfrage, { ignoreSearch: true });
       return treffer ?? fetch(anfrage);
     })(),
   );

@@ -655,20 +655,46 @@ export function stoppeSaetze() {
  * Lautstärke. Muss im Tipp aufgerufen werden (iOS). Während eines Ablaufs keine Probe.
  * Ergebnis: true = Probe klingt, false = nicht möglich.
  */
+let probeNr = 0;           // jede Probe und jedes Stoppen zählt hoch: wartende Proben verfallen (Codex R46 Nr. 1)
+let probenGesperrt = false; // während einer Mikrofonaufnahme keine Probe (Codex R46 Nr. 2)
+
+/** Während der Aufnahme: Naturklang-Proben beenden und sperren. */
+export function sperreProben(an) {
+  probenGesperrt = Boolean(an);
+  if (!probenGesperrt) return;
+  // Sofort stumm, nicht weich: das Mikrofon soll den Klang nicht aufnehmen (Codex R47 Nr. 2)
+  const p = k.probe;
+  if (p && k.ctx) {
+    try {
+      p.g.gain.cancelScheduledValues(k.ctx.currentTime);
+      p.g.gain.setValueAtTime(0, k.ctx.currentTime);
+    } catch {
+      // schon beendet
+    }
+  }
+  stoppeProbe();
+}
+
+export function probeGesperrt() {
+  return probenGesperrt;
+}
+
 export async function probe() {
+  if (probenGesperrt) return false;
   setzeSitzung();
   if (k.laeuft && k.ausklingend) halteAn(); // Ablauf gerade verlassen: Ausklingen nicht abwarten
   if (k.laeuft || !kontext()) return false;
   const freigabe = k.ctx.resume(); // im Tipp
   stoppeProbe();
   const nr = ++k.nr;
+  const pnr = ++probeNr;
   await bereiteVor();
   try {
     await freigabe;
   } catch {
     return false;
   }
-  if (nr !== k.nr || k.laeuft || !k.schleife || !laeuftWirklich()) {
+  if (nr !== k.nr || pnr !== probeNr || probenGesperrt || k.laeuft || !k.schleife || !laeuftWirklich()) {
     ruheWennStill();
     return false;
   }
@@ -704,6 +730,7 @@ export async function probe() {
 
 /** Probe sofort (weich) beenden. */
 export function stoppeProbe() {
+  probeNr += 1; // auch eine noch wartende Probe (Laden, Tonfreigabe) gilt nicht mehr
   const p = k.probe;
   if (!p || !k.ctx) return;
   k.probe = null;

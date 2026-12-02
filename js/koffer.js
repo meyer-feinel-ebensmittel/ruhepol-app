@@ -26,7 +26,7 @@
 */
 
 import * as stimme from "./stimme.js";
-import { setzeSitzung } from "./ton.js";
+import { setzeSitzung, sperreProben } from "./ton.js";
 
 const MAX_SEKUNDEN = 60;
 const $ = (sel) => document.querySelector(sel);
@@ -222,6 +222,7 @@ function setzeKnopf(knopf, spielt) {
 /** Spielt eine Aufnahme ab oder hält sie an (gleicher Knopf). */
 function schalteProbe(knopf, typ, daten) {
   if (k.beschaeftigt) return;
+  if (k.zustand === "aufnahme" || k.startet) return; // nicht während der Aufnahme (Codex R46 Nr. 2)
   if (k.probeKnopf === knopf) {
     stoppeProbe();
     return;
@@ -248,6 +249,7 @@ function schalteProbe(knopf, typ, daten) {
 
 function sitzungFuerAufnahme(anfrage) {
   k.sitzungFuer = anfrage;
+  sperreProben(true); // Naturklang-Probe aus und gesperrt, damit nichts in die Aufnahme klingt (Codex R46 Nr. 2)
   setzeSitzung("play-and-record");
 }
 
@@ -255,6 +257,7 @@ function sitzungFuerAufnahme(anfrage) {
 function sitzungFrei(anfrage) {
   if (k.sitzungFuer !== anfrage) return;
   k.sitzungFuer = 0;
+  sperreProben(false);
   setzeSitzung("playback");
 }
 
