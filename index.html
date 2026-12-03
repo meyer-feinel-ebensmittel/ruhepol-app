@@ -98,6 +98,15 @@
           <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
         </a>
       </li>
+      <li>
+        <a class="zeile" href="#einschlafen">
+          <span class="zeile-text">
+            <span class="zeile-titel">Einschlafen</span>
+            <span class="zeile-neben">Ruhige Klänge oder Klavier zum Einschlafen</span>
+          </span>
+          <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        </a>
+      </li>
     </ul>
   </main>
 
@@ -182,6 +191,88 @@
         <p class="fahrt-hinweis">Öffnet sich dabei Safari statt Ruhepol vom Home-Bildschirm, fehlen dort deine eigene Aufnahme und dein Koffer – sie liegen nur in Ruhepol auf dem Home-Bildschirm.</p>
       </div>
     </details>
+  </main>
+
+  <!-- ============ Ansicht: Einschlafen (Baustein nach Schritt 12, js/einschlafen.js) ============
+       Ruhige Klänge ohne Wirkversprechen. Kein Atemkreis, keine Messung, keine Geschichten. -->
+  <main class="ansicht" id="einschlafen" data-ansicht="einschlafen" aria-labelledby="schlaf-titel" hidden>
+    <a class="zurueck" href="#start">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      Zurück
+    </a>
+    <h1 id="schlaf-titel" class="titel" tabindex="-1">Einschlafen</h1>
+    <p class="gedaempft">Ruhige Klänge oder leise Klaviermusik zum Einschlafen. Am Anfang sprechen ein paar ruhige Sätze, danach bleibt nur der Klang. Nach der gewählten Zeit wird er langsam leiser und hört auf.</p>
+
+    <section class="abschnitt" aria-labelledby="schlaf-klang-label">
+      <h2 id="schlaf-klang-label" class="label">Klang oder Musik</h2>
+      <fieldset class="auswahl-liste" id="schlaf-klang-wahl">
+        <legend class="nur-vorlesen">Klang oder Musik zum Einschlafen</legend>
+        <label class="auswahl-zeile">
+          <input type="radio" name="schlaf-klang" value="regen">
+          <span class="zeile-text">
+            <span class="zeile-titel">Regen</span>
+            <span class="zeile-neben">Sommerregen auf einer Terrasse</span>
+          </span>
+          <svg class="haken" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </label>
+        <label class="auswahl-zeile">
+          <input type="radio" name="schlaf-klang" value="meer">
+          <span class="zeile-text">
+            <span class="zeile-titel">Meer</span>
+            <span class="zeile-neben">Wellen an einem Strand in der Bretagne</span>
+          </span>
+          <svg class="haken" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </label>
+        <label class="auswahl-zeile">
+          <input type="radio" name="schlaf-klang" value="wald">
+          <span class="zeile-text">
+            <span class="zeile-titel">Wald</span>
+            <span class="zeile-neben">kleiner Bach und Vögel im Wald</span>
+          </span>
+          <svg class="haken" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </label>
+        <label class="auswahl-zeile">
+          <input type="radio" name="schlaf-klang" value="bergbach">
+          <span class="zeile-text">
+            <span class="zeile-titel">Bergbach</span>
+            <span class="zeile-neben">ein Bach im Bergwald, ohne Vögel</span>
+          </span>
+          <svg class="haken" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </label>
+        <label class="auswahl-zeile">
+          <input type="radio" name="schlaf-klang" value="goldberg">
+          <span class="zeile-text">
+            <span class="zeile-titel">Bach: Aria</span>
+            <span class="zeile-neben">aus den Goldberg-Variationen, Klavier</span>
+          </span>
+          <svg class="haken" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </label>
+        <label class="auswahl-zeile">
+          <input type="radio" name="schlaf-klang" value="gymnopedie">
+          <span class="zeile-text">
+            <span class="zeile-titel">Satie: Gymnopédie Nr. 1</span>
+            <span class="zeile-neben">ruhiges Klavierstück</span>
+          </span>
+          <svg class="haken" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </label>
+      </fieldset>
+    </section>
+
+    <section class="abschnitt" aria-labelledby="schlaf-dauer-label">
+      <h2 id="schlaf-dauer-label" class="label">Dauer</h2>
+      <fieldset class="dauer-wahl" aria-labelledby="schlaf-dauer-label">
+        <legend class="nur-vorlesen">Wie lange der Klang spielt</legend>
+        <label><input type="radio" name="schlaf-dauer" value="15"><span>15 Min.</span></label>
+        <label><input type="radio" name="schlaf-dauer" value="30"><span>30 Min.</span></label>
+        <label><input type="radio" name="schlaf-dauer" value="45"><span>45 Min.</span></label>
+      </fieldset>
+    </section>
+
+    <button class="pill pill-akzent schlaf-start" id="schlaf-starten" type="button" aria-describedby="schlaf-status">Einschlafen starten</button>
+    <!-- Statusbereich immer vorhanden (leer, wenn alles bereit ist): Änderungen sagt VoiceOver an -->
+    <p class="fahrt-hinweis fahrt-status" id="schlaf-status" role="status"></p>
+    <p class="fahrt-hinweis">Der Bildschirm wird dunkel. Zum Beenden tippst du irgendwo darauf. Die Lautstärke ist die aus deinem Koffer.</p>
+    <p class="fahrt-hinweis">Schläfst du über Wochen schlecht, lass das bitte ärztlich abklären.</p>
   </main>
 
   <!-- ============ Ansicht: Akuthilfe ============ -->
@@ -640,7 +731,7 @@
       <p class="sicherung-status" id="sicherung-status" role="status"></p>
     </section>
 
-    <p class="fusszeile nachweis">Naturklänge: Joseph Sardin, BigSoundBank (CC0).<br>Mitgelieferte Stimmen: mit ElevenLabs erzeugt.</p>
+    <p class="fusszeile nachweis">Naturklänge: BigSoundBank (Joseph Sardin, Pierre Sibanarco), CC0.<br>Musik: Kimiko Ishizaka (Open Goldberg Variations), CC0; Robin Alciatore über Musopen, gemeinfrei.<br>Mitgelieferte Stimmen: mit ElevenLabs erzeugt.</p>
     <p class="fusszeile" id="version-zeile"></p>
   </main>
 
@@ -714,6 +805,11 @@
   <!-- Fahrmodus (Bauschritt 9): die ganze dunkle Fläche ist der Stopp-Knopf. Nur sichtbar, solange
        der Fahrmodus läuft (html[data-fahrt]). Der Hilfe-Knopf liegt darüber und bleibt erreichbar. -->
   <button class="fahrt-stopp" id="fahrt-stopp" type="button" aria-label="Fahrmodus beenden">
+    <span aria-hidden="true">Tippen zum Beenden</span>
+  </button>
+
+  <!-- Einschlafen: dunkle Fläche wie im Fahrmodus; ein Tipp beendet. Der Hilfe-Knopf liegt darüber. -->
+  <button class="fahrt-stopp schlaf-stopp" id="schlaf-stopp" type="button" aria-label="Einschlafen beenden" aria-hidden="true" tabindex="-1">
     <span aria-hidden="true">Tippen zum Beenden</span>
   </button>
 

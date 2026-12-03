@@ -36,14 +36,15 @@ import * as kofferWahl from "./koffer-wahl.js";
 import * as erststart from "./erststart.js";
 import * as ueben from "./ueben.js";
 import * as fahrt from "./fahrt.js";
+import * as einschlafen from "./einschlafen.js";
 import * as sicherung from "./sicherung.js";
 import { waermeVor } from "./ton.js";
 import * as einst from "./einstellungen.js";
 
 // Muss zu VERSION in sw.js passen. Hochzählen, wenn sich eine Datei ändert.
-const BUILD = "s12-v1";
+const BUILD = "s13-v1";
 
-const ANSICHTEN = ["start", "ueben", "fahrt", "akut", "koffer", "einstellungen", "hilfe"];
+const ANSICHTEN = ["start", "ueben", "fahrt", "einschlafen", "akut", "koffer", "einstellungen", "hilfe"];
 const FARBWELTEN = {
   nachtblau: { name: "Ruhiges Nachtblau", statusleiste: "#0D1522" },
   sand: { name: "Warme Sandtöne", statusleiste: "#F7F0E4" },
@@ -70,6 +71,7 @@ function zeigeAnsicht({ fokus }) {
     name = "start";
   }
   if (name !== "akut") akut.verlasse();
+  if (name !== "einschlafen") einschlafen.verlasse(name); // Hilfe, Zurück-Geste: sofort still
   if (name !== "einstellungen") sicherung.verlasse(); // offene Rückfrage ungültig (Codex R25 Nr. 2)
   if (name !== "koffer") {
     koffer.verlasse(); // laufende Aufnahme beenden, Anhören stoppen
@@ -95,6 +97,7 @@ function zeigeAnsicht({ fokus }) {
   }
   if (name === "ueben") ueben.zeigeSeite();
   if (name === "fahrt") fahrt.zeigeSeite();
+  if (name === "einschlafen") einschlafen.zeigeSeite();
   if (name === "einstellungen") {
     zeigeFarbwahl();
     zeigeVibration();
@@ -447,7 +450,7 @@ function start() {
   // Ton-Kontext schon beim Berühren anlegen – der Start beim Loslassen bleibt schnell (Bauschritt 5).
   $("#ruhe-knopf").addEventListener("pointerdown", waermeVor, { passive: true });
   window.__ruhepolBereit = true;
-  $("#version-zeile").textContent = `Ruhepol · Bauschritt 12 · ${BUILD}`;
+  $("#version-zeile").textContent = `Ruhepol · Einschlafen · ${BUILD}`;
 
   akut.richteEin();
   koffer.richteEin();
@@ -455,6 +458,7 @@ function start() {
   erststart.richteEin();
   ueben.richteEin();
   fahrt.richteEin();
+  einschlafen.richteEin();
   // Die Farbwelt liegt hier – die Sicherung bekommt Lesen und Setzen dazu (Bauschritt 10)
   sicherung.richteEin({
     // gespeicherte Farbwelt (auch wenn ein zweites Fenster sie geändert hat, Codex R27 Nr. 4)

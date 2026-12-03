@@ -1048,7 +1048,8 @@ ul.zeilen { list-style: none; margin: 0; padding: 0; }
 html[data-fahrt="an"] #akut .fortschritt,
 html[data-fahrt="an"] #akut-ablauf,
 html[data-fahrt="an"] .akut-unten { visibility: hidden; }
-html[data-fahrt] .fahrt-stopp {
+html[data-fahrt] .fahrt-stopp:not(.schlaf-stopp),
+html[data-schlaf] .schlaf-stopp {
   display: flex;
   position: fixed;
   inset: 0;
@@ -1068,8 +1069,10 @@ html[data-fahrt] .fahrt-stopp {
    kein heller Fleck, auch nicht in Sand (Codex R31 Nr. 4) */
 /* Die Farben gleiten mit der dunklen Fläche – kein heller Fleck beim Wechsel (Codex R33 Nr. 4) */
 html[data-fahrt] .hilfe-pill,
+html[data-schlaf] .hilfe-pill,
 .hilfe-pill { transition: background-color 1.5s ease, border-color 1.5s ease, color 1.5s ease; }
-html[data-fahrt="an"] .hilfe-pill {
+html[data-fahrt="an"] .hilfe-pill,
+html[data-schlaf="an"] .hilfe-pill {
   background: #0B0D12;
   border-color: #4A5160;
   color: #8C93A0;
@@ -1078,16 +1081,24 @@ html[data-fahrt="an"] .hilfe-pill {
    gerade nachts im Auto und in der hellen Farbwelt Sand. "aus" = die dunkle Fläche blendet nur noch aus.
    Ein Übergang statt Animation: Endet der Fahrmodus mitten im Dunkelwerden, wird es von dort aus
    wieder hell – kein Sprung auf Schwarz (Codex R32 Nr. 4). @starting-style: Einblenden ab 0. */
-html[data-fahrt] .fahrt-stopp { transition: opacity 1.5s ease; }
-html[data-fahrt="an"] .fahrt-stopp { opacity: 1; }
-html[data-fahrt="aus"] .fahrt-stopp { opacity: 0; }
+html[data-fahrt] .fahrt-stopp,
+html[data-schlaf] .schlaf-stopp { transition: opacity 1.5s ease; }
+html[data-fahrt="an"] .fahrt-stopp,
+html[data-schlaf="an"] .schlaf-stopp { opacity: 1; }
+html[data-fahrt="aus"] .fahrt-stopp,
+html[data-schlaf="aus"] .schlaf-stopp { opacity: 0; }
 @starting-style {
-  html[data-fahrt="an"] .fahrt-stopp { opacity: 0; }
+  html[data-fahrt="an"] .fahrt-stopp,
+  html[data-schlaf="an"] .schlaf-stopp { opacity: 0; }
 }
+/* Einschlafen: eigene Fläche (nicht die des Fahrmodus) */
+.schlaf-start { margin-top: 26px; }
 @media (prefers-reduced-motion: reduce) {
   /* Reines Überblenden ist keine Bewegung – hier bleibt es, damit es nicht doch blitzt */
   html[data-fahrt] .fahrt-stopp,
-  html[data-fahrt] .hilfe-pill { transition-duration: 1.5s !important; }
+  html[data-fahrt] .hilfe-pill,
+  html[data-schlaf] .schlaf-stopp,
+  html[data-schlaf] .hilfe-pill { transition-duration: 1.5s !important; }
 }
 
 /* ================= Bauschritt 10: Sicherung ================= */

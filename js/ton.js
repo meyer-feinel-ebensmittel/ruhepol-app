@@ -71,6 +71,20 @@ export const KLAENGE = {
   meer: { datei: "./klaenge/meer.mp3" },
   wald: { datei: "./klaenge/wald.mp3" },
 };
+// Lautstärke der Musik, eingemessen am 03.12.2026 (Nachweis: nachweise/klaenge/QUELLE-UND-LIZENZ.md)
+const PEGEL_ARIA = 1.14;  // −26,6 LUFS → −25,4 LUFS wie die Naturklänge im Mittel
+const PEGEL_SATIE = 1.06; // −26,0 LUFS → −25,4 LUFS
+/**
+ * Nur beim Einschlafen (Wahl Marco 03.12.2026): zusätzlich Bergbach und zwei Klavierstücke.
+ * Musik wird als ganzes Stück wiederholt (ohne Überblendung); `pegel` ist fest eingemessen,
+ * damit sie so laut klingt wie die Naturklänge (gleiche Lautheit nach dem Rundfunk-Verfahren).
+ */
+export const SCHLAF_KLAENGE = {
+  ...KLAENGE,
+  bergbach: { datei: "./klaenge/bergbach.mp3" },
+  goldberg: { datei: "./klaenge/aria.mp3", musik: true, pegel: PEGEL_ARIA },
+  gymnopedie: { datei: "./klaenge/satie.mp3", musik: true, pegel: PEGEL_SATIE },
+};
 const STANDARD = "regen";
 const SCHLUESSEL = "ruhepol-klang"; // die Wahl im Koffer (js/koffer-wahl.js)
 
@@ -231,8 +245,16 @@ function baueSchleife(b) {
     }
   }
   const mittel = Math.sqrt(summe / anzahl) || 1;
-  k.angleich = Math.min(ZIEL_PEGEL / mittel, SPITZE / (spitze || 1));
-  return { puffer: b, von: v / rate, bis: (v + laenge) / rate };
+  const angleich = Math.min(ZIEL_PEGEL / mittel, SPITZE / (spitze || 1));
+  return { puffer: b, von: v / rate, bis: (v + laenge) / rate, angleich };
+}
+
+/**
+ * Musik: das ganze Stück wird wiederholt, ohne Überblendung – es endet von selbst leise, dann
+ * beginnt es von vorn. Nichts wird umgerechnet oder kopiert; die Lautstärke ist fest eingemessen.
+ */
+function baueMusik(b, pegel) {
+  return { puffer: b, von: 0, bis: b.duration, angleich: pegel }; // ganzes Stück (Codex Einschlafen R3 Nr. 4)
 }
 
 /** Einmal beim Öffnen der App: Tonweg bauen und den eingestellten Klang vorbereiten. */
@@ -255,6 +277,7 @@ export function bereiteVor() {
     .then((roh) => {
       if (k.laden !== laden) return false; // inzwischen anderer Klang gewählt
       k.schleife = baueSchleife(roh);
+      k.angleich = k.schleife.angleich;
       k.geladen = art;
       if (k.laeuft && k.ctx) starteKlang(); // Tipp kam vor dem Lesen: jetzt sanft einsetzen
       return true;
@@ -448,7 +471,7 @@ function halteAn() {
 
 /** Kontext ruhen lassen – aber erst, wenn kein Begleitsatz und keine Probe mehr klingt. */
 function ruheWennStill() {
-  if (!k.ctx || k.laeuft || k.probe || k.saetze.size) return;
+  if (!k.ctx || k.laeuft || k.probe || k.saetze.size || schlaf.laeuft) return;
   k.ctx.suspend().catch(() => {});
 }
 
@@ -520,6 +543,8 @@ export function starte() {
   const anderer = laenge(neu) !== zyklus() || neu.ein !== muster.ein || neu.halten !== muster.halten;
   muster = neu;
   if (!kontext()) return Promise.resolve(false); // beim ersten Tipp entsteht der Kontext – im Tipp
+  // Erst aufräumen (kann den Kontext ruhen lassen), dann im selben Tipp freigeben (Codex Einschlafen R1 Nr. 1, R2 Nr. 1)
+  schlafSofortAus(); // ein noch ausklingendes Einschlafen nie unter die Akuthilfe legen
   const freigabe = k.ctx.resume();
   stoppeProbe();
   bereiteVor();
@@ -680,7 +705,7 @@ export function probeGesperrt() {
 }
 
 export async function probe() {
-  if (probenGesperrt) return false;
+  if (probenGesperrt || schlaf.laeuft) return false;
   setzeSitzung();
   if (k.laeuft && k.ausklingend) halteAn(); // Ablauf gerade verlassen: Ausklingen nicht abwarten
   if (k.laeuft || !kontext()) return false;
@@ -822,4 +847,214 @@ export function setzeFort() {
     () => blendeWiederEin(nr) || (nr === k.nr && laeuftWirklich() && !k.pausiert),
     () => false,
   );
+}
+
+/* ---------------- Einschlafen (Baustein nach Schritt 12) ----------------
+   Eigener Weg neben dem Ablauf der Akuthilfe: ein Klang (auch Bergbach oder Musik), ohne
+   Atem-Schwingung, in der Lautstärke aus dem Koffer. Er setzt in 3 s ein und wird in den letzten
+   2 Minuten der gewählten Dauer langsam leiser, dann ist Stille. Geplant auf der Tonuhr: Hält das
+   System den Ton an, steht auch das Ende. Der Koffer und der Ablauf der Akuthilfe bleiben unberührt. */
+
+const SCHLAF_AUSBLENDEN = 120; // s am Ende
+const SCHLAF_UNTER_STIMME = 0.5; // Anteil, solange ein Satz klingt
+
+const schlaf = {
+  laeuft: false,
+  nr: 0,
+  art: null,
+  schleife: null,   // { puffer, von, bis, angleich } des gewählten Klangs
+  laden: null,
+  quelle: null,
+  gain: null,       // Ein- und Ausblenden
+  stimme: null,     // leiser unter einem Satz
+  ende: null,       // Rückruf, wenn der Klang von selbst ausgeklungen ist
+  t0: 0,
+  dauer: 0,
+};
+
+/** Klang für das Einschlafen lesen (beim Öffnen der Seite und bei jeder Wahl). */
+export function bereiteSchlafVor(art) {
+  if (!Object.hasOwn(SCHLAF_KLAENGE, art) || !dekoder()) return Promise.resolve(false);
+  if (schlaf.art === art && (schlaf.schleife || schlaf.laden)) return schlaf.laden ?? Promise.resolve(true);
+  // Derselbe Klang wie im Koffer und schon gelesen: mitbenutzen (spart Speicher)
+  if (art === k.geladen && k.schleife) {
+    schlaf.art = art;
+    schlaf.schleife = k.schleife;
+    schlaf.laden = null;
+    return Promise.resolve(true);
+  }
+  schlaf.art = art;
+  schlaf.schleife = null;
+  const laden = fetch(SCHLAF_KLAENGE[art].datei)
+    .then((antwort) => {
+      if (!antwort.ok) throw new Error(`Klang ${art}: ${antwort.status}`);
+      return antwort.arrayBuffer();
+    })
+    .then((daten) => {
+      // Inzwischen anderes Stück gewählt: gar nicht erst dekodieren (Speicher, Codex Einschlafen R3 Nr. 1)
+      if (schlaf.laden !== laden) throw new Error("überholt");
+      return dekodiere(daten);
+    })
+    .then((roh) => {
+      if (schlaf.laden !== laden) return false; // inzwischen anderer Klang gewählt
+      const eintrag = SCHLAF_KLAENGE[art];
+      schlaf.schleife = eintrag.musik ? baueMusik(roh, eintrag.pegel) : baueSchleife(roh);
+      schlaf.laden = null;
+      if (schlaf.laeuft && !schlaf.quelle) starteSchlafKlang(); // Tipp kam vor dem Lesen
+      return true;
+    })
+    .catch(() => {
+      if (schlaf.laden === laden) schlaf.laden = null;
+      return false;
+    });
+  schlaf.laden = laden;
+  return laden;
+}
+
+/** Hängendes Lesen verwerfen: ein neuer Tipp liest frisch; ein spätes Ergebnis zählt nicht mehr (Codex Einschlafen R2 Nr. 3). */
+export function verwirfSchlafLaden() {
+  if (!schlaf.schleife) {
+    schlaf.laden = null;
+    schlaf.art = null;
+  }
+}
+
+export function schlafKlangDa(art) {
+  return schlaf.art === art && Boolean(schlaf.schleife);
+}
+
+function starteSchlafKlang() {
+  const c = k.ctx;
+  if (!c || !schlaf.schleife || schlaf.quelle) return;
+  const q = c.createBufferSource();
+  q.buffer = schlaf.schleife.puffer;
+  q.loop = true;
+  q.loopStart = schlaf.schleife.von;
+  q.loopEnd = schlaf.schleife.bis;
+  q.connect(schlaf.gain);
+  const t = c.currentTime;
+  const ziel = schlaf.schleife.angleich * laut();
+  // Rest der Zeit ab jetzt (kam der Klang später als der Tipp, endet er trotzdem pünktlich)
+  const ende = schlaf.t0 + schlaf.dauer;
+  const blendeAb = Math.max(t + EINBLENDEN, ende - SCHLAF_AUSBLENDEN);
+  const g = schlaf.gain.gain;
+  g.cancelScheduledValues(t);
+  g.setValueAtTime(0, t);
+  g.linearRampToValueAtTime(ziel, t + EINBLENDEN);
+  g.setValueAtTime(ziel, blendeAb);
+  g.linearRampToValueAtTime(0, Math.max(blendeAb + 1, ende));
+  q.start(t, schlaf.schleife.von);
+  q.stop(Math.max(blendeAb + 1, ende) + 0.05);
+  const nr = schlaf.nr;
+  q.onended = () => {
+    q.disconnect();
+    if (schlaf.quelle === q) schlaf.quelle = null;
+    if (nr === schlaf.nr && schlaf.laeuft) beendeSchlafJetzt(true);
+  };
+  schlaf.quelle = q;
+}
+
+/**
+ * Einschlafen starten – MUSS im Tipp aufgerufen werden (iOS gibt Ton nur dann frei).
+ * minuten: 15, 30 oder 45. ende: Rückruf, wenn der Klang von selbst ausgeklungen ist.
+ * Ergebnis: Versprechen – true, wenn der Ton läuft.
+ */
+export function starteSchlaf(art, minuten, ende) {
+  // Akuthilfe gerade verlassen und klingt noch aus: Ausklingen nicht abwarten (wie bei der Probe)
+  if (k.laeuft && k.ausklingend) halteAn();
+  if (k.laeuft || !Object.hasOwn(SCHLAF_KLAENGE, art) || ![15, 30, 45].includes(minuten)) {
+    return Promise.resolve(false);
+  }
+  setzeSitzung();
+  if (!kontext()) return Promise.resolve(false);
+  // Erst aufräumen (das kann den Kontext ruhen lassen), dann im selben Tipp freigeben (Codex Einschlafen Nr. 2)
+  stoppeProbe();
+  beendeSchlafJetzt(false);
+  const freigabe = k.ctx.resume(); // im Tipp
+  schlaf.nr += 1;
+  schlaf.laeuft = true;
+  schlaf.ende = ende ?? null;
+  schlaf.dauer = minuten * 60;
+  schlaf.t0 = k.ctx.currentTime;
+  schlaf.stimme = k.ctx.createGain();
+  schlaf.gain = k.ctx.createGain();
+  schlaf.gain.gain.value = 0;
+  schlaf.gain.connect(schlaf.stimme).connect(k.ctx.destination);
+  bereiteSchlafVor(art);
+  starteSchlafKlang(); // liegt der Klang noch nicht bereit, setzt er nach dem Lesen ein
+  return Promise.resolve(freigabe).then(laeuftWirklich, () => false);
+}
+
+/** Läuft das Einschlafen gerade? */
+export function schlafLaeuft() {
+  return schlaf.laeuft;
+}
+
+/** Während ein Satz klingt, den Klang etwas zurücknehmen. */
+export function schlafUnterStimme(an) {
+  if (!schlaf.laeuft || !k.ctx) return;
+  gleite(schlaf.stimme.gain, an ? SCHLAF_UNTER_STIMME : 1, 1.5);
+}
+
+/** Vorzeitig beenden (Tipp, Ansicht verlassen, Hintergrund): weich in `sekunden`, dann still. */
+export function stoppeSchlaf(sekunden = 5) {
+  if (!schlaf.laeuft) return;
+  stoppeSaetze(); // ein gerade gesprochener Satz endet sofort leise
+  if (!k.ctx || !laeuftWirklich() || sekunden <= 0) {
+    beendeSchlafJetzt(false);
+    return;
+  }
+  const t = k.ctx.currentTime;
+  const g = schlaf.gain.gain;
+  const jetzt = g.value;
+  g.cancelScheduledValues(t);
+  g.setValueAtTime(jetzt, t);
+  g.linearRampToValueAtTime(0, t + sekunden);
+  const nr = ++schlaf.nr; // das geplante Ende gilt nicht mehr
+  schlaf.ende = null;
+  try {
+    schlaf.quelle?.stop(t + sekunden + 0.05);
+  } catch {
+    // schon beendet
+  }
+  const q = schlaf.quelle;
+  if (q) q.onended = () => { q.disconnect(); if (nr === schlaf.nr) beendeSchlafJetzt(false); };
+  else beendeSchlafJetzt(false);
+}
+
+/** Sofort still, auch mitten im Ausklingen (Akuthilfe, Hilfe, Hintergrund). */
+export function schlafSofortAus() {
+  if (schlaf.laeuft) beendeSchlafJetzt(false);
+}
+
+/** Aufräumen. vonSelbst: der Klang ist planmäßig ausgeklungen – dann den Rückruf melden. */
+function beendeSchlafJetzt(vonSelbst) {
+  const warAktiv = schlaf.laeuft;
+  const rueckruf = schlaf.ende;
+  schlaf.laeuft = false;
+  schlaf.ende = null;
+  schlaf.nr += 1;
+  try {
+    schlaf.quelle?.stop();
+  } catch {
+    // schon beendet
+  }
+  schlaf.quelle?.disconnect();
+  schlaf.quelle = null;
+  schlaf.gain?.disconnect();
+  schlaf.stimme?.disconnect();
+  schlaf.gain = null;
+  schlaf.stimme = null;
+  if (warAktiv) {
+    beendeSaetzeSofort();
+    ruheWennStill();
+    // Musik belegt dekodiert bis rund 115 MB: nach dem Ende freigeben, beim nächsten Start neu lesen
+    // (Codex Einschlafen R3 Nr. 1). Die kurzen Naturklänge bleiben bereit.
+    if (SCHLAF_KLAENGE[schlaf.art]?.musik) {
+      schlaf.schleife = null;
+      schlaf.laden = null;
+      schlaf.art = null;
+    }
+  }
+  if (warAktiv && vonSelbst && rueckruf) rueckruf();
 }
